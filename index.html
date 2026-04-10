@@ -1,0 +1,2538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Carp Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root {
+  --bg:#0e0c09; --surface:#1a1610; --card:rgba(255,248,235,.05); --cb:rgba(255,248,235,.09);
+  --amber:#d4944a; --amber2:#e8b06e; --amberglow:rgba(212,148,74,.18);
+  --moss:#3d5c3a; --sage:#7a9e72; --cream:#f2ead8; --parchment:#c8bfa8;
+  --rust:#a0422a; --ink:#0e0c09; --nav:68px;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--cream);max-width:430px;margin:0 auto;height:100dvh;}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 70% 50% at 20% 0%,rgba(61,92,58,.22) 0%,transparent 65%),
+  radial-gradient(ellipse 50% 60% at 85% 100%,rgba(212,148,74,.1) 0%,transparent 60%);}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.screen{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:1;display:none;padding-bottom:calc(var(--nav) + var(--sab));}
+.screen.active{display:block;}
+#screen-auth{padding-bottom:0;}
+#screen-auth.active{display:flex;flex-direction:column;}
+/* LOADING */
+.ls{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;}
+.ls-icon{animation:bob 1.8s ease-in-out infinite;display:flex;justify-content:center;filter:drop-shadow(0 0 20px rgba(212,148,74,.5));}
+.ls-title{font-family:'Playfair Display',serif;font-size:38px;font-weight:900;color:var(--amber);margin-top:14px;}
+.ls-sub{font-size:11px;color:var(--parchment);margin-top:5px;letter-spacing:3px;text-transform:uppercase;opacity:.5;}
+/* AUTH */
+.auth-wrap{padding:48px 28px 60px;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;}
+.auth-logo{text-align:center;margin-bottom:40px;}
+.auth-logo-icon{display:flex;justify-content:center;margin-bottom:14px;filter:drop-shadow(0 0 24px rgba(212,148,74,.45));}
+.auth-logo-title{font-family:'Playfair Display',serif;font-size:46px;font-weight:900;color:var(--amber);letter-spacing:-1px;line-height:1;}
+.auth-logo-divider{width:50px;height:1px;background:linear-gradient(90deg,transparent,var(--amber),transparent);margin:10px auto 6px;}
+.auth-logo-sub{font-size:10px;color:var(--parchment);letter-spacing:4px;text-transform:uppercase;opacity:.5;}
+.auth-tabs{display:flex;background:rgba(255,248,235,.04);border-radius:14px;padding:4px;margin-bottom:26px;border:1px solid rgba(255,248,235,.07);}
+.auth-tab{flex:1;padding:11px;background:none;border:none;color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;border-radius:10px;cursor:pointer;transition:all .2s;}
+.auth-tab.active{background:var(--amber);color:var(--ink);font-weight:700;}
+.auth-field{margin-bottom:14px;}
+.auth-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--parchment);margin-bottom:7px;display:block;opacity:.65;}
+.auth-input{width:100%;background:rgba(255,248,235,.05);border:1px solid rgba(255,248,235,.1);border-radius:12px;padding:14px 16px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:16px;outline:none;transition:all .2s;-webkit-appearance:none;}
+.auth-input:focus{border-color:rgba(212,148,74,.6);}
+.auth-input::placeholder{color:rgba(200,191,168,.3);}
+.auth-btn{width:100%;padding:15px;background:linear-gradient(135deg,#c9873e,#d4944a,#c07f38);border:none;border-radius:13px;color:var(--ink);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;margin-top:6px;box-shadow:0 4px 22px rgba(212,148,74,.35);}
+.auth-btn:disabled{opacity:.5;}
+.auth-error{color:#e07070;font-size:12px;text-align:center;margin-top:12px;min-height:20px;}
+/* NAV */
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);background:rgba(10,8,6,.97);backdrop-filter:blur(24px);border-top:1px solid rgba(255,248,235,.06);display:flex;align-items:center;justify-content:space-around;z-index:100;}
+.bottom-nav::before{content:'';position:absolute;top:0;left:20%;right:20%;height:1px;background:linear-gradient(90deg,transparent,rgba(212,148,74,.35),transparent);}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:rgba(200,191,168,.35);cursor:pointer;padding:8px 0;transition:color .2s;position:relative;}
+.nav-btn.active{color:var(--amber);}
+.nav-btn.active::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:20px;height:2px;background:var(--amber);border-radius:1px;}
+.nav-icon{font-size:19px;}.nav-label{font-size:9px;letter-spacing:.8px;font-weight:500;text-transform:uppercase;}
+/* APP HEADER */
+.app-header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,rgba(10,8,6,.99) 0%,rgba(10,8,6,.88) 100%);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,248,235,.05);padding:calc(var(--sat) + 14px) 18px 0;}
+.header-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;}
+.header-title{font-family:'Playfair Display',serif;font-size:26px;font-weight:900;color:var(--amber);letter-spacing:-.5px;display:flex;align-items:center;gap:8px;}
+.header-actions{display:flex;gap:7px;align-items:center;}
+.icon-btn{width:38px;height:38px;border-radius:50%;background:rgba(255,248,235,.06);border:1px solid rgba(255,248,235,.09);color:var(--cream);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative;}
+.notif-badge{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#e05c5c;border:2px solid var(--bg);display:none;}
+.notif-badge.show{display:block;}
+.fab{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#c9873e,#d4944a);border:none;color:var(--ink);font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(212,148,74,.4);}
+.fab:active{transform:scale(.92);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#5cb85c;box-shadow:0 0 8px #5cb85c;animation:pulse 2s infinite;flex-shrink:0;}
+.sort-tabs{display:flex;overflow-x:auto;scrollbar-width:none;padding-bottom:1px;}
+.sort-tabs::-webkit-scrollbar{display:none;}
+.sort-tab{flex-shrink:0;padding:9px 14px;background:none;border:none;color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:11px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;letter-spacing:1px;text-transform:uppercase;opacity:.5;}
+.sort-tab.active{color:var(--amber);border-bottom-color:var(--amber);opacity:1;}
+.view-toggle{display:flex;gap:3px;}
+.view-btn{width:32px;height:32px;border-radius:8px;background:rgba(255,248,235,.05);border:1px solid rgba(255,248,235,.08);color:var(--parchment);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.5;}
+.view-btn.active{background:var(--amberglow);border-color:rgba(212,148,74,.4);color:var(--amber);opacity:1;}
+/* SEARCH */
+.search-wrap{padding:0 14px 10px;position:relative;}
+.search-input{width:100%;background:rgba(255,248,235,.06);border:1px solid rgba(255,248,235,.1);border-radius:12px;padding:11px 36px 11px 14px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s;-webkit-appearance:none;}
+.search-input:focus{border-color:rgba(212,148,74,.5);}
+.search-input::placeholder{color:rgba(200,191,168,.3);}
+.search-clear{position:absolute;right:22px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--parchment);font-size:16px;cursor:pointer;opacity:.5;display:none;padding:4px;}
+.search-clear.show{display:block;}
+/* CARDS */
+.main-pad{padding:14px;}
+.feed-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+.feed-grid.single-col{grid-template-columns:1fr;}
+.catch-card{background:var(--card);border:1px solid var(--cb);border-radius:18px;overflow:hidden;cursor:pointer;transition:transform .2s;backdrop-filter:blur(10px);}
+.catch-card:active{transform:scale(.97);}
+.catch-card-photos{position:relative;overflow:hidden;}
+.feed-grid .catch-card-photos{height:360px;}
+.feed-grid.single-col .catch-card-photos{height:460px;}
+.catch-card-img{width:100%;height:100%;object-fit:cover;}
+.catch-card-ph{width:100%;height:100%;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:42px;opacity:.5;}
+.catch-card-overlay{position:absolute;bottom:0;left:0;right:0;height:90px;background:linear-gradient(transparent,rgba(8,6,3,.88));pointer-events:none;}
+.photo-count{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.65);border-radius:8px;padding:2px 7px;font-size:10px;color:#fff;backdrop-filter:blur(4px);}
+.catch-card-body{padding:11px 13px 13px;}
+.catch-card-name{font-size:15px;font-weight:600;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;}
+.catch-card-species{font-size:11px;color:var(--sage);font-weight:600;margin-bottom:4px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;}
+.catch-card-location{font-size:11px;color:var(--parchment);margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.6;}
+.catch-card-footer{display:flex;justify-content:space-between;align-items:center;}
+.catch-card-weight{font-size:15px;font-weight:700;color:var(--amber);}
+.catch-card-reactions{font-size:12px;}
+.catch-card-angler{font-size:10px;color:var(--parchment);margin-top:4px;opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.catch-list{background:var(--card);border:1px solid var(--cb);border-radius:14px;display:flex;gap:12px;align-items:center;padding:11px 13px;margin-bottom:9px;cursor:pointer;transition:background .2s;backdrop-filter:blur(10px);}
+.catch-list:active{background:rgba(255,248,235,.08);}
+.catch-list-thumb{width:58px;height:58px;border-radius:12px;overflow:hidden;flex-shrink:0;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:22px;border:1px solid rgba(255,248,235,.07);}
+.catch-list-thumb img{width:100%;height:100%;object-fit:cover;}
+.catch-list-info{flex:1;min-width:0;}
+.catch-list-name{font-size:15px;font-weight:600;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.catch-list-sub{font-size:11px;color:var(--parchment);margin-top:2px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.catch-list-right{text-align:right;flex-shrink:0;}
+.catch-list-weight{font-size:15px;font-weight:700;color:var(--amber);}
+.group-section{margin-bottom:22px;}
+.group-label{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);margin-bottom:9px;display:flex;align-items:center;gap:8px;opacity:.8;}
+.group-label::before{content:'';width:16px;height:1px;background:var(--amber);opacity:.5;}
+.group-label::after{content:'';flex:1;height:1px;background:rgba(212,148,74,.2);}
+.stats-bar{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap;}
+.stat-pill{background:var(--card);border:1px solid var(--cb);border-radius:20px;padding:5px 12px;font-size:11px;color:var(--parchment);backdrop-filter:blur(8px);}
+.stat-pill b{color:var(--amber);}
+.empty-state{text-align:center;padding:60px 20px;}
+.empty-icon{font-size:56px;margin-bottom:14px;opacity:.25;}
+.empty-title{font-family:'Playfair Display',serif;font-size:22px;color:var(--parchment);margin-bottom:7px;opacity:.7;}
+.empty-sub{font-size:12px;color:var(--parchment);line-height:1.6;opacity:.4;}
+/* OVERLAYS */
+.overlay{position:fixed;inset:0;background:rgba(5,4,2,.92);z-index:200;display:none;align-items:flex-end;backdrop-filter:blur(8px);}
+.overlay.open{display:flex;}
+.sheet{width:100%;max-width:430px;margin:0 auto;background:linear-gradient(180deg,#1c1812 0%,#171309 100%);border-radius:24px 24px 0 0;border-top:1px solid rgba(255,248,235,.08);max-height:93dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;animation:slideUp .28s cubic-bezier(.4,0,.2,1);padding-bottom:calc(30px + var(--sab));position:relative;}
+.sheet::before{content:'';position:absolute;top:0;left:20%;right:20%;height:1px;background:linear-gradient(90deg,transparent,rgba(212,148,74,.45),transparent);}
+.sheet-handle{width:36px;height:4px;background:rgba(255,248,235,.15);border-radius:2px;margin:13px auto 18px;}
+.sheet-title{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--amber);padding:0 20px;margin-bottom:18px;}
+.field-group{padding:0 20px;margin-bottom:13px;}
+.field-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--parchment);margin-bottom:6px;display:block;opacity:.6;}
+.field-input{width:100%;background:rgba(255,248,235,.05);border:1px solid rgba(255,248,235,.1);border-radius:12px;padding:13px 14px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:15px;outline:none;transition:all .2s;-webkit-appearance:none;}
+.field-input:focus{border-color:rgba(212,148,74,.55);}
+.field-input::placeholder{color:rgba(200,191,168,.25);}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px;margin-bottom:13px;}
+textarea.field-input{resize:none;height:76px;}
+select.field-input{cursor:pointer;}
+.btn-primary{width:calc(100% - 40px);margin:16px 20px 0;padding:15px;background:linear-gradient(135deg,#c9873e,#d4944a,#c07f38);border:none;border-radius:13px;color:var(--ink);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 18px rgba(212,148,74,.3);}
+.btn-primary:disabled{opacity:.45;}
+.btn-ghost{width:calc(100% - 40px);margin:9px 20px 0;padding:13px;background:transparent;border:1px solid rgba(255,248,235,.1);border-radius:13px;color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;opacity:.7;}
+.btn-danger{width:calc(100% - 40px);margin:9px 20px 0;padding:13px;background:rgba(160,66,42,.1);border:1px solid rgba(160,66,42,.25);border-radius:12px;color:var(--rust);font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;}
+.btn-green{width:calc(100% - 40px);margin:9px 20px 0;padding:13px;background:rgba(61,92,58,.15);border:1px solid rgba(61,92,58,.35);border-radius:12px;color:var(--sage);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;}
+.btn-edit{width:calc(100% - 40px);margin:9px 20px 0;padding:13px;background:rgba(212,148,74,.08);border:1px solid rgba(212,148,74,.25);border-radius:12px;color:var(--amber);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;}
+/* PHOTOS */
+.photos-section{padding:0 20px;margin-bottom:18px;}
+.photos-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.photo-slot{aspect-ratio:1;border-radius:12px;overflow:hidden;position:relative;background:rgba(255,248,235,.04);border:1.5px dashed rgba(212,148,74,.25);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;}
+.photo-slot.filled{border:none;}
+.photo-slot.cover-photo{outline:2px solid var(--amber);outline-offset:2px;}
+.photo-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.photo-slot input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.photo-slot-icon{font-size:18px;opacity:.3;position:relative;z-index:1;}
+.photo-remove{position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;z-index:3;}
+.photo-cover-badge{position:absolute;bottom:3px;left:3px;background:var(--amber);color:var(--ink);font-size:8px;font-weight:700;padding:2px 5px;border-radius:5px;z-index:2;text-transform:uppercase;}
+.photo-set-cover{position:absolute;bottom:3px;left:3px;background:rgba(0,0,0,.65);color:#fff;font-size:9px;padding:2px 6px;border-radius:5px;z-index:2;border:none;cursor:pointer;backdrop-filter:blur(4px);}
+.photos-add-btn{width:100%;margin-bottom:10px;padding:11px;background:rgba(212,148,74,.08);border:1.5px dashed rgba(212,148,74,.3);border-radius:12px;color:var(--amber);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;position:relative;}
+.photos-add-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.detail-nav-btn{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5;backdrop-filter:blur(6px);line-height:1;padding-bottom:1px;}
+.detail-nav-prev{left:10px;}
+.detail-nav-next{right:10px;}
+.detail-nav-btn:active{background:rgba(0,0,0,.8);}
+/* DETAIL */
+.detail-photos{position:relative;overflow:hidden;}
+.detail-photos-scroll{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;}
+.detail-photos-scroll::-webkit-scrollbar{display:none;}
+.detail-photo{flex-shrink:0;width:100%;height:300px;object-fit:cover;scroll-snap-align:start;cursor:zoom-in;}
+.detail-photo-ph{width:100%;height:240px;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:80px;opacity:.4;}
+.detail-dots{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:5px;}
+.dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.35);}
+.dot.active{background:#fff;width:16px;border-radius:3px;}
+.detail-close{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:9999;backdrop-filter:blur(8px);flex-shrink:0;}
+.detail-body{padding:18px 20px 0;}
+.detail-name{font-family:'Playfair Display',serif;font-size:26px;font-weight:900;color:var(--cream);margin-bottom:2px;}
+.detail-species{font-size:11px;color:var(--sage);font-weight:600;margin-bottom:4px;letter-spacing:2px;text-transform:uppercase;}
+.detail-angler{font-size:12px;color:var(--parchment);margin-bottom:18px;opacity:.6;}
+.detail-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;}
+.detail-stat{background:rgba(255,248,235,.04);border:1px solid rgba(255,248,235,.07);border-radius:12px;padding:12px 13px;}
+.detail-stat.clickable{cursor:pointer;border-color:rgba(212,148,74,.2);}
+.detail-stat.clickable:active{background:rgba(212,148,74,.08);}
+.detail-stat-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--parchment);margin-bottom:4px;opacity:.55;}
+.detail-stat-value{font-size:15px;font-weight:600;color:var(--cream);}
+.detail-notes-wrap{margin-bottom:18px;}
+.detail-notes-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--parchment);margin-bottom:7px;opacity:.55;}
+.detail-notes{font-size:14px;color:var(--cream);line-height:1.65;opacity:.85;}
+.reactions-wrap{margin-bottom:18px;}
+.reactions-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--parchment);margin-bottom:9px;opacity:.55;}
+.reactions-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;}
+.reaction-btn{background:rgba(255,248,235,.05);border:1px solid rgba(255,248,235,.1);border-radius:20px;padding:7px 12px;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:5px;color:var(--cream);font-family:'DM Sans',sans-serif;}
+.reaction-btn.reacted{background:var(--amberglow);border-color:rgba(212,148,74,.5);color:var(--amber);}
+.reaction-count{font-size:12px;font-weight:600;}
+.add-reaction-btn{background:rgba(255,248,235,.04);border:1px dashed rgba(255,248,235,.12);border-radius:20px;padding:7px 11px;font-size:18px;cursor:pointer;color:var(--parchment);line-height:1;}
+.emoji-picker{background:#1a1610;border:1px solid rgba(255,248,235,.1);border-radius:14px;padding:11px;display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
+.emoji-option{font-size:22px;cursor:pointer;background:none;border:none;padding:4px;border-radius:8px;}
+.comments-wrap{margin-bottom:18px;}
+.comments-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--parchment);margin-bottom:11px;opacity:.55;}
+.comment-item{display:flex;gap:9px;margin-bottom:12px;align-items:flex-start;}
+.comment-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--moss),#1e2a1c);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;overflow:hidden;border:1px solid rgba(255,248,235,.1);}
+.comment-avatar img{width:100%;height:100%;object-fit:cover;}
+.comment-bubble{background:rgba(255,248,235,.04);border-radius:0 13px 13px 13px;padding:9px 12px;flex:1;border:1px solid rgba(255,248,235,.07);}
+.comment-author{font-size:11px;font-weight:600;color:var(--amber);margin-bottom:3px;}
+.comment-text{font-size:13px;color:var(--cream);line-height:1.5;}
+.comment-time{font-size:10px;color:var(--parchment);margin-top:3px;opacity:.4;}
+.comment-input-wrap{display:flex;gap:8px;align-items:center;margin-top:9px;}
+.comment-input{flex:1;background:rgba(255,248,235,.05);border:1px solid rgba(255,248,235,.09);border-radius:20px;padding:10px 15px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;}
+.comment-input:focus{border-color:rgba(212,148,74,.4);}
+.comment-input::placeholder{color:rgba(200,191,168,.25);}
+.comment-send{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#c9873e,#d4944a);border:none;color:var(--ink);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+/* STATS */
+.stats-pad{padding:18px;}
+.stats-page-title{font-family:'Playfair Display',serif;font-size:28px;font-weight:900;color:var(--amber);margin-bottom:18px;}
+.stats-hero{background:linear-gradient(135deg,rgba(212,148,74,.12),rgba(61,92,58,.12));border:1px solid rgba(212,148,74,.2);border-radius:20px;padding:22px;margin-bottom:14px;text-align:center;position:relative;overflow:hidden;}
+.stats-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(212,148,74,.1) 0%,transparent 65%);}
+.stats-hero-number{font-size:64px;font-weight:700;color:var(--amber);line-height:1;margin-bottom:4px;position:relative;}
+.stats-hero-label{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--parchment);opacity:.6;position:relative;}
+.stats-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:18px;}
+.stats-card{background:var(--card);border:1px solid var(--cb);border-radius:16px;padding:15px;backdrop-filter:blur(10px);}
+.stats-card-icon{font-size:20px;margin-bottom:7px;opacity:.8;}
+.stats-card-value{font-size:22px;font-weight:700;color:var(--cream);margin-bottom:2px;}
+.stats-card-label{font-size:10px;color:var(--parchment);opacity:.5;}
+.stats-section-title{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);margin-bottom:11px;display:flex;align-items:center;gap:8px;opacity:.8;}
+.stats-section-title::after{content:'';flex:1;height:1px;background:rgba(212,148,74,.2);}
+.record-item{background:var(--card);border:1px solid var(--cb);border-radius:14px;display:flex;align-items:center;gap:11px;padding:11px 13px;margin-bottom:7px;cursor:pointer;backdrop-filter:blur(10px);}
+.record-item:active{background:rgba(212,148,74,.06);}
+.record-rank{font-size:18px;font-weight:700;color:var(--amber);width:26px;flex-shrink:0;text-align:center;}
+.record-thumb{width:44px;height:44px;border-radius:10px;overflow:hidden;flex-shrink:0;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.record-thumb img{width:100%;height:100%;object-fit:cover;}
+.record-info{flex:1;min-width:0;}
+.record-name{font-size:14px;font-weight:600;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.record-sub{font-size:11px;color:var(--parchment);margin-top:1px;opacity:.55;}
+.record-weight{font-size:16px;font-weight:700;color:var(--amber);flex-shrink:0;}
+/* MAP */
+.map-header{padding:calc(var(--sat)+14px) 18px 10px;background:linear-gradient(180deg,rgba(10,8,6,.99) 0%,rgba(10,8,6,.9) 100%);position:relative;z-index:2;backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,248,235,.05);}
+.map-title{font-family:'Playfair Display',serif;font-size:22px;font-weight:900;color:var(--amber);margin-bottom:2px;}
+.map-sub{font-size:11px;color:var(--parchment);opacity:.5;margin-bottom:8px;}
+.map-btn-row{display:flex;gap:7px;margin-bottom:6px;}
+.map-btn{flex:1;padding:8px;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;border:1px solid;transition:all .2s;}
+.map-btn-green{background:rgba(61,92,58,.15);border-color:rgba(61,92,58,.4);color:var(--sage);}
+.map-btn-green.active{background:rgba(61,92,58,.4);border-color:var(--sage);color:#fff;}
+.map-btn-gold{background:var(--amberglow);border-color:rgba(212,148,74,.35);color:var(--amber);}
+.map-btn-gold.active{background:rgba(212,148,74,.35);border-color:var(--amber);}
+.map-hint{background:rgba(255,248,235,.05);border:1px solid rgba(255,248,235,.09);border-radius:10px;padding:8px 12px;font-size:11px;color:var(--parchment);display:flex;align-items:center;justify-content:space-between;opacity:.85;}
+.map-hint-cancel{background:none;border:none;color:var(--rust);cursor:pointer;font-size:11px;font-family:'DM Sans',sans-serif;padding:0;}
+#map{width:100%;z-index:1;}
+.leaflet-popup-content-wrapper{background:#1a1610!important;border:1px solid rgba(212,148,74,.35)!important;border-radius:14px!important;color:var(--cream)!important;box-shadow:0 12px 40px rgba(0,0,0,.6)!important;}
+.leaflet-popup-tip{background:#1a1610!important;}
+.leaflet-popup-content{margin:11px 15px!important;}
+.map-popup-name{font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:var(--amber);}
+.map-popup-sub{font-size:11px;color:var(--parchment);margin-top:3px;line-height:1.6;opacity:.75;}
+.popup-edit-btn{margin-top:7px;padding:5px 11px;background:rgba(212,148,74,.15);border:1px solid rgba(212,148,74,.35);border-radius:8px;color:var(--amber);font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;}
+/* MAP PICKER */
+#fmp{position:fixed;inset:0;z-index:600;display:none;flex-direction:column;background:var(--bg);}
+#fmp.open{display:flex;}
+.fmp-header{background:rgba(10,8,6,.99);padding:calc(var(--sat)+14px) 16px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,248,235,.07);flex-shrink:0;}
+.fmp-title{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--amber);}
+.fmp-hint{font-size:11px;color:var(--parchment);margin-top:2px;opacity:.6;}
+.fmp-cancel{padding:9px 14px;background:none;border:1px solid rgba(255,255,255,.15);border-radius:20px;color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;margin-right:7px;}
+.fmp-confirm{padding:9px 16px;background:var(--amber);border:none;border-radius:20px;color:var(--ink);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .2s;}
+.fmp-confirm:disabled{opacity:.35;}
+/* PROFILE */
+.profile-pad{padding:calc(var(--sat)+14px) 18px 18px;}
+.profile-header{display:flex;align-items:center;gap:15px;margin-bottom:22px;}
+.profile-avatar-wrap{position:relative;cursor:pointer;flex-shrink:0;}
+.profile-avatar{width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,var(--moss),#1e2a1c);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#fff;overflow:hidden;border:2px solid rgba(212,148,74,.4);}
+.profile-avatar img{width:100%;height:100%;object-fit:cover;}
+.profile-avatar-edit{position:absolute;bottom:0;right:0;width:24px;height:24px;border-radius:50%;background:var(--amber);display:flex;align-items:center;justify-content:center;font-size:11px;}
+.profile-info{flex:1;min-width:0;}
+.profile-name{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--cream);}
+.profile-email{font-size:12px;color:var(--parchment);margin-top:2px;opacity:.5;}
+.profile-stats-row{display:flex;gap:9px;margin-bottom:22px;}
+.profile-stat{flex:1;background:var(--card);border:1px solid var(--cb);border-radius:14px;padding:13px;text-align:center;}
+.profile-stat-val{font-size:22px;font-weight:700;color:var(--amber);}
+.profile-stat-label{font-size:9px;color:var(--parchment);margin-top:2px;opacity:.5;letter-spacing:1px;text-transform:uppercase;}
+.profile-section-title{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);margin-bottom:11px;display:flex;align-items:center;gap:8px;opacity:.8;}
+.profile-section-title::after{content:'';flex:1;height:1px;background:rgba(212,148,74,.2);}
+.profile-btn{width:100%;padding:13px 15px;background:var(--card);border:1px solid var(--cb);border-radius:14px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;text-align:left;cursor:pointer;display:flex;align-items:center;gap:11px;margin-bottom:9px;backdrop-filter:blur(10px);}
+.profile-btn:active{background:rgba(212,148,74,.06);}
+.profile-btn-icon{font-size:18px;opacity:.8;}.profile-btn-label{flex:1;}.profile-btn-arrow{color:var(--parchment);opacity:.35;}
+/* NOTIFS */
+.notif-panel{position:fixed;inset:0;background:#141008;z-index:300;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);overflow-y:auto;}
+.notif-panel.open{transform:translateX(0);}
+.notif-header{padding:calc(var(--sat)+16px) 18px 14px;border-bottom:1px solid rgba(255,248,235,.07);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#141008;z-index:1;}
+.notif-title{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--amber);}
+.notif-item{padding:13px 18px;border-bottom:1px solid rgba(255,248,235,.05);display:flex;gap:11px;align-items:flex-start;}
+.notif-icon{font-size:20px;flex-shrink:0;opacity:.8;}
+.notif-text{font-size:13px;color:var(--cream);line-height:1.5;flex:1;opacity:.85;}
+.notif-time{font-size:10px;color:var(--parchment);margin-top:3px;opacity:.4;}
+.notif-item.unread{background:rgba(212,148,74,.04);}
+.avatar-upload-big{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,var(--moss),#1e2a1c);margin:0 auto 18px;display:flex;align-items:center;justify-content:center;font-size:32px;cursor:pointer;position:relative;overflow:hidden;border:2px solid rgba(212,148,74,.35);}
+.avatar-upload-big img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;}
+.avatar-upload-big input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.avatar-upload-overlay{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:18px;}
+/* LAKE DB */
+.lake-tabs-wrap{padding:0 0 12px;}
+.lake-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;}
+.lake-tabs::-webkit-scrollbar{display:none;}
+.lake-tab-btn{flex-shrink:0;padding:7px 15px;border-radius:20px;border:1px solid rgba(255,248,235,.1);background:rgba(255,248,235,.04);color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;white-space:nowrap;opacity:.7;}
+.lake-tab-btn.active{background:var(--amberglow);border-color:rgba(212,148,74,.45);color:var(--amber);font-weight:700;opacity:1;}
+.lake-tab-btn.add-btn{border-style:dashed;color:var(--sage);opacity:.6;}
+.identify-btn{width:100%;padding:14px;background:linear-gradient(135deg,rgba(212,148,74,.1),rgba(61,92,58,.1));border:1px solid rgba(212,148,74,.3);border-radius:16px;color:var(--amber);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:8px;}
+.fish-db-card{background:var(--card);border:1px solid var(--cb);border-radius:18px;overflow:hidden;margin-bottom:12px;display:flex;backdrop-filter:blur(10px);cursor:pointer;transition:background .2s;}
+.fish-db-card:active{background:rgba(255,248,235,.08);}
+.fish-db-img{width:120px;height:105px;object-fit:cover;flex-shrink:0;}
+.fish-db-img-ph{width:120px;height:105px;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;opacity:.5;}
+.fish-db-info{padding:12px 14px;flex:1;min-width:0;}
+.fish-db-name{font-size:16px;font-weight:700;color:var(--amber);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fish-db-species{font-size:10px;color:var(--sage);font-weight:600;margin-bottom:6px;letter-spacing:1.5px;text-transform:uppercase;}
+.fish-db-meta{font-size:11px;color:var(--parchment);line-height:1.7;opacity:.6;}
+.identify-slot{width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;position:relative;background:rgba(255,248,235,.04);border:1.5px dashed rgba(212,148,74,.25);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;margin-bottom:14px;}
+.identify-slot.filled{border:none;}
+.identify-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.identify-slot input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.filter-box{background:rgba(255,248,235,.03);border:1px solid rgba(255,248,235,.07);border-radius:14px;padding:12px 14px;margin-bottom:14px;}
+.filter-box-title{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--parchment);margin-bottom:10px;opacity:.6;}
+.filter-row{display:flex;gap:8px;}
+.filter-sel{flex:1;background:rgba(255,248,235,.06);border:1px solid rgba(255,248,235,.09);border-radius:10px;padding:9px 10px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:12px;outline:none;-webkit-appearance:none;cursor:pointer;}
+.filter-badge{font-size:11px;color:var(--amber);margin-top:8px;display:none;opacity:.8;}
+.filter-badge.show{display:block;}
+.identify-result-card{background:linear-gradient(135deg,rgba(212,148,74,.08),rgba(61,92,58,.08));border:1px solid rgba(212,148,74,.25);border-radius:16px;padding:16px;margin-bottom:14px;}
+.identify-match-label{font-size:9px;letter-spacing:2.5px;text-transform:uppercase;color:var(--parchment);margin-bottom:8px;opacity:.6;}
+.identify-match-name{font-family:'Playfair Display',serif;font-size:24px;font-weight:900;color:var(--amber);margin-bottom:4px;}
+.identify-match-conf{font-size:12px;margin-bottom:12px;}
+.identify-match-img{width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:10px;}
+.identify-match-desc{font-size:13px;color:var(--cream);line-height:1.6;opacity:.85;}
+.catch-preview{background:rgba(255,248,235,.04);border:1px solid rgba(255,248,235,.08);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.catch-preview img{width:100%;height:130px;object-fit:cover;display:block;}
+.catch-preview-info{padding:11px 14px;}
+.catch-preview-name{font-size:16px;font-weight:700;color:var(--amber);}
+.catch-preview-sub{font-size:11px;color:var(--parchment);margin-top:3px;opacity:.6;}
+/* SPOT SELECTOR */
+.spot-option{display:flex;align-items:center;gap:11px;padding:11px 14px;background:rgba(255,248,235,.04);border:1px solid rgba(255,248,235,.08);border-radius:13px;margin-bottom:8px;cursor:pointer;transition:all .2s;}
+.spot-option:active{background:rgba(255,248,235,.09);}
+.spot-option.selected{background:var(--amberglow);border-color:rgba(212,148,74,.4);}
+.spot-option-icon{font-size:20px;flex-shrink:0;}
+.spot-option-name{font-size:14px;font-weight:600;color:var(--cream);}
+.spot-option-sub{font-size:11px;color:var(--parchment);opacity:.55;margin-top:1px;}
+/* ADMIN */
+.admin-pad{padding:14px;}
+.admin-user-card{background:var(--card);border:1px solid var(--cb);border-radius:18px;padding:14px 15px;margin-bottom:10px;backdrop-filter:blur(10px);}
+.admin-catch-row{background:var(--card);border:1px solid var(--cb);border-radius:14px;display:flex;gap:11px;align-items:center;padding:10px 12px;margin-bottom:8px;backdrop-filter:blur(10px);}
+.admin-catch-thumb{width:52px;height:52px;border-radius:11px;overflow:hidden;flex-shrink:0;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:20px;}
+.admin-catch-thumb img{width:100%;height:100%;object-fit:cover;}
+.admin-actions{display:flex;flex-direction:column;gap:5px;flex-shrink:0;}
+.admin-btn{padding:5px 10px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;cursor:pointer;border:1px solid;}
+.admin-btn-edit{background:rgba(212,148,74,.12);border-color:rgba(212,148,74,.3);color:var(--amber);}
+.admin-btn-del{background:rgba(160,66,42,.1);border-color:rgba(160,66,42,.25);color:var(--rust);}
+.admin-stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:10px;}
+.admin-stat-box{background:rgba(255,248,235,.04);border:1px solid rgba(255,248,235,.07);border-radius:10px;padding:8px;text-align:center;}
+.admin-stat-val{font-size:17px;font-weight:700;color:var(--amber);}
+.admin-stat-lbl{font-size:9px;color:var(--parchment);opacity:.5;letter-spacing:1px;text-transform:uppercase;}
+/* LIGHTBOX */
+#lightbox{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.97);display:none;align-items:center;justify-content:center;flex-direction:column;}
+#lightbox.open{display:flex;}
+#lightbox-img{max-width:100%;max-height:100dvh;object-fit:contain;cursor:zoom-out;}
+#lightbox-close{position:fixed;top:max(14px,env(safe-area-inset-top,0px));right:16px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:1001;backdrop-filter:blur(8px);}
+#lightbox-counter{position:fixed;bottom:max(20px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font-size:13px;color:rgba(255,255,255,.5);letter-spacing:1px;pointer-events:none;}
+#lightbox-prev,#lightbox-next{position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#fff;font-size:20px;cursor:pointer;z-index:1001;display:flex;align-items:center;justify-content:center;}
+#lightbox-prev{left:12px;}#lightbox-next{right:12px;}
+@media(min-width:600px){
+  body{font-size:16px;}
+  .detail-name{font-size:30px !important;}
+  .header-title{font-size:28px !important;}
+  .sheet-title{font-size:24px !important;}
+  .field-input{font-size:16px !important;}
+}
+
+/* DB FILTER BAR */
+.db-filter-bar{padding:0 0 12px;display:flex;flex-direction:column;gap:8px;}
+.db-filter-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.db-filter-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--parchment);opacity:.55;white-space:nowrap;min-width:52px;}
+.db-species-chip{padding:6px 13px;border-radius:20px;border:1px solid rgba(255,248,235,.1);background:rgba(255,248,235,.04);color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .18s;white-space:nowrap;opacity:.75;}
+.db-species-chip.active{background:rgba(61,92,58,.25);border-color:rgba(122,158,114,.55);color:var(--sage);font-weight:700;opacity:1;}
+.db-sort-chip{padding:6px 13px;border-radius:20px;border:1px solid rgba(255,248,235,.1);background:rgba(255,248,235,.04);color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .18s;white-space:nowrap;opacity:.75;}
+.db-sort-chip.active{background:var(--amberglow);border-color:rgba(212,148,74,.55);color:var(--amber);font-weight:700;opacity:1;}
+.db-filter-count{font-size:11px;color:var(--parchment);opacity:.5;margin-left:2px;}
+
+/* ORGANIZER */
+.db-view-tabs{display:flex;gap:0;border-bottom:1px solid rgba(255,248,235,.07);margin-bottom:14px;}
+.db-view-tab{flex:1;padding:10px 8px;background:none;border:none;color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;opacity:.5;letter-spacing:.5px;}
+.db-view-tab.active{color:var(--amber);border-bottom-color:var(--amber);opacity:1;}
+.org-upload-zone{width:100%;padding:28px;background:rgba(212,148,74,.06);border:2px dashed rgba(212,148,74,.3);border-radius:18px;text-align:center;cursor:pointer;position:relative;margin-bottom:16px;transition:all .2s;}
+.org-upload-zone:hover{background:rgba(212,148,74,.1);border-color:rgba(212,148,74,.5);}
+.org-upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.org-queue-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;}
+.org-thumb{aspect-ratio:1;border-radius:12px;overflow:hidden;position:relative;cursor:pointer;border:2.5px solid transparent;transition:border-color .15s,box-shadow .15s;}
+.org-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.org-thumb-loading{width:100%;height:100%;background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;font-size:22px;opacity:.4;}
+.org-thumb-sel{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber);}
+.org-thumb-check{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--amber);color:var(--ink);font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.4);}
+#org-action-bar{display:none;}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="ls" id="loading-screen">
+  <div class="ls-icon"><svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="36" cy="36" r="34" stroke="#d4944a" stroke-width="1.5" opacity="0.35"/><path d="M18 36 C22 26, 38 20, 50 28 C56 32, 58 36, 56 40 C52 48, 36 52, 22 46 C16 42, 14 40, 18 36Z" fill="none" stroke="#d4944a" stroke-width="2" stroke-linejoin="round"/><path d="M18 36 L8 28 M18 36 L8 44" stroke="#d4944a" stroke-width="2" stroke-linecap="round"/><path d="M30 21 C33 14, 40 13, 44 19" stroke="#d4944a" stroke-width="1.5" stroke-linecap="round" fill="none"/><circle cx="47" cy="34" r="2.5" fill="#d4944a"/><circle cx="47" cy="34" r="1" fill="#0e0c09"/><path d="M32 30 C34 27, 38 28, 38 31" stroke="#d4944a" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.5"/><path d="M38 33 C40 30, 44 31, 44 34" stroke="#d4944a" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.5"/><path d="M12 50 C20 47, 28 52, 36 49 C44 46, 52 50, 60 48" stroke="#d4944a" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.3"/></svg></div>
+  <div class="ls-title">Carp Log</div>
+  <div class="ls-sub">Loading...</div>
+</div>
+
+<!-- AUTH -->
+<div class="screen" id="screen-auth">
+  <div class="auth-wrap">
+    <div class="auth-logo">
+      <div class="auth-logo-icon"><svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="36" cy="36" r="34" stroke="#d4944a" stroke-width="1.5" opacity="0.35"/><path d="M18 36 C22 26, 38 20, 50 28 C56 32, 58 36, 56 40 C52 48, 36 52, 22 46 C16 42, 14 40, 18 36Z" fill="none" stroke="#d4944a" stroke-width="2" stroke-linejoin="round"/><path d="M18 36 L8 28 M18 36 L8 44" stroke="#d4944a" stroke-width="2" stroke-linecap="round"/><path d="M30 21 C33 14, 40 13, 44 19" stroke="#d4944a" stroke-width="1.5" stroke-linecap="round" fill="none"/><circle cx="47" cy="34" r="2.5" fill="#d4944a"/><circle cx="47" cy="34" r="1" fill="#0e0c09"/><path d="M32 30 C34 27, 38 28, 38 31" stroke="#d4944a" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.5"/><path d="M38 33 C40 30, 44 31, 44 34" stroke="#d4944a" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.5"/><path d="M12 50 C20 47, 28 52, 36 49 C44 46, 52 50, 60 48" stroke="#d4944a" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.3"/></svg></div>
+      <div class="auth-logo-title">Carp Log</div>
+      <div class="auth-logo-divider"></div>
+      <div class="auth-logo-sub">Your fishing community</div>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+    </div>
+    <div id="auth-login-form">
+      <div class="auth-field"><label class="auth-label">Email</label><input class="auth-input" id="login-email" type="email" placeholder="your@email.com"></div>
+      <div class="auth-field"><label class="auth-label">Password</label><input class="auth-input" id="login-password" type="password" placeholder="••••••••"></div>
+      <button class="auth-btn" id="login-btn" onclick="doLogin()">Login</button>
+    </div>
+    <div id="auth-register-form" style="display:none">
+      <div class="auth-field"><label class="auth-label">Your Name</label><input class="auth-input" id="reg-name" type="text" placeholder="e.g. David"></div>
+      <div class="auth-field"><label class="auth-label">Email</label><input class="auth-input" id="reg-email" type="email" placeholder="your@email.com"></div>
+      <div class="auth-field"><label class="auth-label">Password</label><input class="auth-input" id="reg-password" type="password" placeholder="Min. 6 characters"></div>
+      <button class="auth-btn" id="reg-btn" onclick="doRegister()">Create Account</button>
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav" id="bottom-nav" style="display:none">
+  <button class="nav-btn active" id="nav-feed" onclick="showTab('feed')"><span class="nav-icon">🎣</span><span class="nav-label">Feed</span></button>
+  <button class="nav-btn" id="nav-map" onclick="showTab('map')"><span class="nav-icon">🗺️</span><span class="nav-label">Map</span></button>
+  <button class="nav-btn" id="nav-db" onclick="showTab('db')"><span class="nav-icon">🐟</span><span class="nav-label">Lake DB</span></button>
+  <button class="nav-btn" id="nav-stats" onclick="showTab('stats')"><span class="nav-icon">📊</span><span class="nav-label">Stats</span></button>
+  <button class="nav-btn" id="nav-profile" onclick="showTab('profile')"><span class="nav-icon">👤</span><span class="nav-label">Profile</span></button>
+  <button class="nav-btn" id="nav-admin" onclick="showTab('admin')" style="display:none"><span class="nav-icon">🛡️</span><span class="nav-label">Admin</span></button>
+</nav>
+
+<!-- FEED -->
+<div class="screen" id="screen-feed">
+  <div class="app-header">
+    <div class="header-row">
+      <div class="header-title"><svg width="26" height="26" viewBox="0 0 72 72" fill="none"><path d="M18 36 C22 26,38 20,50 28 C56 32,58 36,56 40 C52 48,36 52,22 46 C16 42,14 40,18 36Z" fill="none" stroke="#d4944a" stroke-width="3" stroke-linejoin="round"/><path d="M18 36 L8 28 M18 36 L8 44" stroke="#d4944a" stroke-width="3" stroke-linecap="round"/><circle cx="47" cy="34" r="3" fill="#d4944a"/></svg> Carp Log</div>
+      <div class="header-actions">
+        <div class="view-toggle">
+          <button class="view-btn active" id="view-btn-grid2" onclick="setView('grid2')">⊞</button>
+          <button class="view-btn" id="view-btn-grid1" onclick="setView('grid1')">▣</button>
+          <button class="view-btn" id="view-btn-list" onclick="setView('list')">☰</button>
+        </div>
+        <div class="live-dot"></div>
+        <button class="icon-btn" onclick="openNotifications()">🔔<span class="notif-badge" id="notif-badge"></span></button>
+        <button class="fab" onclick="openAddCatch()">+</button>
+      </div>
+    </div>
+    <div class="sort-tabs">
+      <button class="sort-tab active" onclick="switchSort('all',this)">All</button>
+      <button class="sort-tab" onclick="switchSort('species',this)">Species</button>
+      <button class="sort-tab" onclick="switchSort('weight',this)">Weight</button>
+      <button class="sort-tab" onclick="switchSort('location',this)">Location</button>
+      <button class="sort-tab" onclick="switchSort('date',this)">Date</button>
+      <button class="sort-tab" onclick="switchSort('bankspot',this)">Bank Spot</button>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <input class="search-input" id="feed-search" type="text" placeholder="🔍 Search catches..." oninput="onFeedSearch(this.value)">
+    <button class="search-clear" id="feed-search-clear" onclick="clearFeedSearch()">✕</button>
+  </div>
+  <div class="main-pad">
+    <div id="feed-spinner" style="text-align:center;padding:60px 0"><div style="font-size:40px;animation:bob 1.5s ease-in-out infinite">🐟</div><div style="font-size:13px;color:var(--parchment);margin-top:10px;opacity:.5">Loading catches...</div></div>
+    <div id="feed-empty" class="empty-state" style="display:none"><div class="empty-icon">🐟</div><div class="empty-title">No catches yet</div><div class="empty-sub">Tap + to get started 🎣</div></div>
+    <div id="feed-content"></div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div class="screen" id="screen-map">
+  <div class="map-header">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+      <div class="map-title">🗺️ Fishing Map</div>
+    </div>
+    <div class="map-sub" id="map-sub">Loading...</div>
+    <div class="map-btn-row">
+      <button class="map-btn map-btn-green" id="map-btn-green" onclick="activateDropPin('green')">🎣 + Bank Spot</button>
+      <button class="map-btn map-btn-gold" id="map-btn-gold" onclick="activateDropPin('gold')">🐟 + Catch Spot</button>
+    </div>
+    <div id="map-hint" style="display:none" class="map-hint">
+      <span id="map-hint-text">Tap on the map to place pin</span>
+      <button class="map-hint-cancel" onclick="cancelDropPin()">Cancel</button>
+    </div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<!-- LAKE DB -->
+<div class="screen" id="screen-db">
+  <div class="app-header">
+    <div class="header-row">
+      <div class="header-title">🐟 Lake DB</div>
+      <div class="header-actions"><button class="fab" onclick="openAddFish()">+</button></div>
+    </div>
+    <div class="lake-tabs-wrap"><div class="lake-tabs" id="lake-tabs"></div></div>
+  </div>
+  <div class="search-wrap" id="db-search-wrap" style="display:none">
+    <input class="search-input" id="db-search" type="text" placeholder="🔍 Search fish..." oninput="onDbSearch(this.value)">
+    <button class="search-clear" id="db-search-clear" onclick="clearDbSearch()">✕</button>
+  </div>
+  <div class="main-pad">
+    <div id="db-no-lake" class="empty-state"><div class="empty-icon">🏞️</div><div class="empty-title">No lakes yet</div><div class="empty-sub">Add a lake first!</div></div>
+    <div id="db-main" style="display:none">
+      <!-- View tabs -->
+      <div class="db-view-tabs" style="margin:0 0 0;">
+        <button class="db-view-tab active" id="dbtab-fish" onclick="switchDbView('fish',this)">🐟 Fish Database</button>
+        <button class="db-view-tab" id="dbtab-tools" onclick="switchDbView('tools',this)">🛠️ Tools</button>
+        <button class="db-view-tab" id="dbtab-organize" onclick="switchDbView('organize',this)">📸 Organize Photos</button>
+      </div>
+
+      <!-- FISH DATABASE view -->
+      <div id="dbview-fish">
+        <!-- Filter bar -->
+        <div class="db-filter-bar" id="db-filter-bar" style="display:none">
+          <div class="db-filter-row">
+            <span class="db-filter-label">Species</span>
+            <button class="db-species-chip active" onclick="setDbSpecies('',this)">All</button>
+            <button class="db-species-chip" onclick="setDbSpecies('gospod',this)">Gospod</button>
+            <button class="db-species-chip" onclick="setDbSpecies('luska',this)">Luska</button>
+            <button class="db-species-chip" onclick="setDbSpecies('koi',this)">Koi</button>
+            <button class="db-species-chip" onclick="setDbSpecies('linear',this)">Linear</button>
+          </div>
+          <div class="db-filter-row">
+            <span class="db-filter-label">Sort</span>
+            <button class="db-sort-chip active" onclick="setDbSort('name',this)">A–Z</button>
+            <button class="db-sort-chip" onclick="setDbSort('weight_desc',this)">⚖️ Heaviest</button>
+            <button class="db-sort-chip" onclick="setDbSort('weight_asc',this)">⚖️ Lightest</button>
+          </div>
+        </div>
+        <div id="db-spinner" style="text-align:center;padding:40px 0"><div style="font-size:36px;animation:bob 1.5s ease-in-out infinite">🐟</div><div style="font-size:13px;color:var(--parchment);margin-top:8px;opacity:.5">Loading...</div></div>
+        <div id="db-empty" class="empty-state" style="display:none"><div class="empty-icon">🐟</div><div class="empty-title">No fish in this lake</div><div class="empty-sub">Tap + to add fish!</div></div>
+        <div id="db-content"></div>
+      </div>
+
+      <!-- TOOLS view -->
+      <div id="dbview-tools" style="display:none">
+        <button class="identify-btn" onclick="openIdentify()">🔍 Identify a Fish with AI</button>
+        <button class="identify-btn" style="margin-top:-6px;background:linear-gradient(135deg,rgba(61,92,58,.1),rgba(212,148,74,.1));border-color:rgba(61,92,58,.3);color:var(--sage);" onclick="openBulkAdd()">📥 Bulk Add Catches to DB</button>
+      </div>
+
+      <!-- ORGANIZE PHOTOS view -->
+      <div id="dbview-organize" style="display:none">
+        <!-- Upload zone (shown when empty) -->
+        <div class="org-upload-zone" id="org-upload-zone">
+          <div style="font-size:36px;margin-bottom:8px;opacity:.5;">📷</div>
+          <div style="font-size:15px;font-weight:700;color:var(--amber);margin-bottom:4px;">Bulk Upload Photos</div>
+          <div style="font-size:12px;color:var(--parchment);opacity:.6;">Select all photos at once — group &amp; edit them after</div>
+          <input type="file" accept="image/*" multiple onchange="orgLoadPhotos(event)">
+        </div>
+        <!-- Unorganized grid (shown after upload) -->
+        <div id="org-main" style="display:none">
+          <!-- toolbar -->
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div style="font-size:12px;color:var(--parchment);opacity:.6;" id="org-status"></div>
+            <div style="display:flex;gap:7px;align-items:center;">
+              <button id="org-select-all-btn" style="padding:6px 12px;background:rgba(255,248,235,.06);border:1px solid rgba(255,248,235,.12);border-radius:20px;color:var(--parchment);font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;cursor:pointer;" onclick="orgToggleSelectAll()">Select All</button>
+              <label style="padding:6px 12px;background:rgba(212,148,74,.1);border:1px dashed rgba(212,148,74,.4);border-radius:20px;color:var(--amber);font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;cursor:pointer;position:relative;">
+                ＋ Add More
+                <input type="file" accept="image/*" multiple style="position:absolute;inset:0;opacity:0;cursor:pointer;" onchange="orgAddMore(event)">
+              </label>
+            </div>
+          </div>
+          <!-- selection action bar (visible when photos selected) -->
+          <div id="org-action-bar" style="display:none;background:linear-gradient(135deg,rgba(212,148,74,.12),rgba(61,92,58,.08));border:1px solid rgba(212,148,74,.25);border-radius:14px;padding:12px 14px;margin-bottom:12px;display:none;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:13px;font-weight:600;color:var(--amber);" id="org-sel-count">0 selected</div>
+            <div style="display:flex;gap:7px;">
+              <button style="padding:8px 14px;background:rgba(160,66,42,.12);border:1px solid rgba(160,66,42,.3);border-radius:20px;color:var(--rust);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;" onclick="orgDeleteSelected()">🗑 Remove</button>
+              <button style="padding:8px 16px;background:linear-gradient(135deg,#c9873e,#d4944a);border:none;border-radius:20px;color:var(--ink);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 12px rgba(212,148,74,.3);" onclick="orgEditSelected()">✏️ Edit &amp; Save →</button>
+            </div>
+          </div>
+          <!-- photo grid -->
+          <div id="org-queue-grid" class="org-queue-grid" style="grid-template-columns:repeat(3,1fr);gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="screen" id="screen-stats">
+  <div class="stats-pad"><div class="stats-page-title">📊 My Stats</div><div id="stats-content"></div></div>
+</div>
+
+<!-- PROFILE -->
+<div class="screen" id="screen-profile">
+  <div class="profile-pad" id="profile-content"></div>
+</div>
+
+<!-- ADMIN -->
+<div class="screen" id="screen-admin">
+  <div class="app-header">
+    <div class="header-row"><div class="header-title">🛡️ Admin</div></div>
+    <div class="sort-tabs">
+      <button class="sort-tab active" onclick="adminSwitchTab('catches',this)">All Catches</button>
+      <button class="sort-tab" onclick="adminSwitchTab('users',this)">Users</button>
+    </div>
+  </div>
+  <div class="admin-pad" id="admin-content"><div style="text-align:center;padding:40px;color:var(--parchment);opacity:.5">Loading...</div></div>
+</div>
+
+<!-- NOTIFICATIONS -->
+<div class="notif-panel" id="notif-panel">
+  <div class="notif-header"><div class="notif-title">🔔 Notifications</div><button class="icon-btn" onclick="closeNotifications()">✕</button></div>
+  <div id="notif-list"><div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-title">No notifications</div></div></div>
+</div>
+
+<!-- LIGHTBOX -->
+<div id="lightbox" onclick="lbClose()">
+  <button id="lightbox-close" onclick="lbClose()">✕</button>
+  <button id="lightbox-prev" onclick="event.stopPropagation();lbPrev()">‹</button>
+  <img id="lightbox-img" src="" alt="" onclick="event.stopPropagation()">
+  <button id="lightbox-next" onclick="event.stopPropagation();lbNext()">›</button>
+  <div id="lightbox-counter"></div>
+</div>
+
+<!-- FULLSCREEN MAP PICKER -->
+<div id="fmp">
+  <div class="fmp-header">
+    <div><div class="fmp-title" id="fmp-title">Select Location</div><div class="fmp-hint" id="fmp-hint">Tap on the map to place pin</div></div>
+    <div><button class="fmp-cancel" onclick="closeFMP()">Cancel</button><button class="fmp-confirm" id="fmp-confirm" onclick="confirmFMP()" disabled>Confirm</button></div>
+  </div>
+  <div id="fmp-map" style="flex:1;width:100%;"></div>
+</div>
+
+<!-- SPOT SELECTOR -->
+<div class="overlay" id="spot-select-overlay" onclick="bgClick(event,'spot-select-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="spot-select-title">Select Spot</div>
+    <div style="padding:0 20px 10px;">
+      <div class="search-wrap" style="padding:0 0 12px;">
+        <input class="search-input" id="spot-search-input" type="text" placeholder="🔍 Filter spots..." oninput="filterSpotOptions(this.value)">
+      </div>
+      <div id="spot-options-list"></div>
+      <div id="spot-options-empty" style="text-align:center;padding:24px;color:var(--parchment);opacity:.5;font-size:13px;display:none">No spots saved yet.<br>Use "Drop on Map" to create one.</div>
+    </div>
+    <button class="btn-ghost" style="margin-top:0" onclick="closeOverlay('spot-select-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- ADD CATCH -->
+<div class="overlay" id="add-overlay" onclick="bgClick(event,'add-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">New Catch 🎣</div>
+    <div class="photos-section">
+      <label class="field-label">Photos · Tap ★ to set cover</label>
+      <button type="button" class="photos-add-btn">📷 Add Photos (select multiple)<input type="file" accept="image/*" multiple onchange="handleMultiPhoto(event,'add')"></button>
+      <div class="photos-grid" id="photos-grid"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Fish Name</label><input class="field-input" id="f-name" type="text" placeholder="e.g. Big Bob"></div>
+    <div class="field-group"><label class="field-label">Species</label><input class="field-input" id="f-species" type="text" placeholder="e.g. Carp, Pike..."></div>
+    <div class="field-row">
+      <div><label class="field-label">Weight (kg)</label><input class="field-input" id="f-weight" type="number" step="0.1" placeholder="0.0"></div>
+      <div><label class="field-label">Date</label><input class="field-input" id="f-date" type="date"></div>
+    </div>
+    <div class="field-row">
+      <div><label class="field-label">Time</label><input class="field-input" id="f-time" type="time"></div>
+      <div><label class="field-label">Location</label><input class="field-input" id="f-location" type="text" placeholder="Lake, river..."></div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">🎣 Bank Spot (where you sat)</label>
+      <div style="display:flex;gap:7px;align-items:center;">
+        <select class="field-input" id="f-bankspot-sel" onchange="onAddBankSpotSelect()" style="flex:1;cursor:pointer;">
+          <option value="">— Select saved spot —</option>
+        </select>
+        <button type="button" onclick="openFMP('bank')" style="padding:13px 12px;background:rgba(61,92,58,.12);border:1px solid rgba(61,92,58,.3);border-radius:12px;color:var(--sage);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">+ New</button>
+      </div>
+      <div id="bank-badge" style="font-size:12px;color:var(--sage);margin-top:6px;display:none;"></div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">🐟 Catch Spot (exact lake spot)</label>
+      <div style="display:flex;gap:7px;align-items:center;">
+        <select class="field-input" id="f-catchspot-sel" onchange="onAddCatchSpotSelect()" style="flex:1;cursor:pointer;">
+          <option value="">— Select saved spot —</option>
+        </select>
+        <button type="button" onclick="openFMP('catch')" style="padding:13px 12px;background:var(--amberglow);border:1px solid rgba(212,148,74,.3);border-radius:12px;color:var(--amber);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">+ New</button>
+      </div>
+      <div id="catch-badge" style="font-size:12px;color:var(--amber);margin-top:6px;display:none;"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Notes</label><textarea class="field-input" id="f-notes" placeholder="Bait, weather, story..."></textarea></div>
+    <button class="btn-primary" id="save-catch-btn" onclick="saveCatch()">Save Catch 🎣</button>
+    <button class="btn-ghost" onclick="closeOverlay('add-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- DETAIL -->
+<div class="overlay" id="detail-overlay" onclick="bgClick(event,'detail-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()"><div id="detail-content"></div></div>
+</div>
+
+<!-- EDIT CATCH -->
+<div class="overlay" id="editcatch-overlay" onclick="bgClick(event,'editcatch-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">✏️ Edit Catch</div>
+    <div class="photos-section">
+      <label class="field-label">Photos · Tap ★ to set cover</label>
+      <button type="button" class="photos-add-btn">📷 Add Photos (select multiple)<input type="file" accept="image/*" multiple onchange="handleMultiPhoto(event,'edit')"></button>
+      <div class="photos-grid" id="edit-photos-grid"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Fish Name</label><input class="field-input" id="ef-name" type="text"></div>
+    <div class="field-group"><label class="field-label">Species</label><input class="field-input" id="ef-species" type="text"></div>
+    <div class="field-row">
+      <div><label class="field-label">Weight (kg)</label><input class="field-input" id="ef-weight" type="number" step="0.1"></div>
+      <div><label class="field-label">Date</label><input class="field-input" id="ef-date" type="date"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Time</label><input class="field-input" id="ef-time" type="time"></div>
+    <div class="field-group"><label class="field-label">📍 Location</label><input class="field-input" id="ef-location" type="text" placeholder="Lake, river..."></div>
+    <div class="field-group">
+      <label class="field-label">🎣 Bank Spot (where you sat)</label>
+      <div style="display:flex;gap:7px;align-items:center;">
+        <select class="field-input" id="ef-bankspot-sel" onchange="onEditBankSpotSelect()" style="flex:1;cursor:pointer;">
+          <option value="">— Select saved spot —</option>
+        </select>
+        <button type="button" onclick="openFMPEdit('bank')" style="padding:13px 12px;background:rgba(61,92,58,.12);border:1px solid rgba(61,92,58,.3);border-radius:12px;color:var(--sage);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">+ New</button>
+      </div>
+      <div id="ef-bank-badge" style="font-size:12px;color:var(--sage);margin-top:6px;display:none;"></div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">🐟 Catch Spot (exact lake spot)</label>
+      <div style="display:flex;gap:7px;align-items:center;">
+        <select class="field-input" id="ef-catchspot-sel" onchange="onEditCatchSpotSelect()" style="flex:1;cursor:pointer;">
+          <option value="">— Select saved spot —</option>
+        </select>
+        <button type="button" onclick="openFMPEdit('catch')" style="padding:13px 12px;background:var(--amberglow);border:1px solid rgba(212,148,74,.3);border-radius:12px;color:var(--amber);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">+ New</button>
+      </div>
+      <div id="ef-catch-badge" style="font-size:12px;color:var(--amber);margin-top:6px;display:none;"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Notes</label><textarea class="field-input" id="ef-notes" style="height:76px;"></textarea></div>
+    <button class="btn-primary" id="update-catch-btn" onclick="updateCatch()">Save Changes</button>
+    <button class="btn-ghost" onclick="closeOverlay('editcatch-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- FISH DETAIL -->
+<div class="overlay" id="fishdetail-overlay" onclick="bgClick(event,'fishdetail-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()"><div id="fishdetail-content"></div></div>
+</div>
+
+<!-- PIN OVERLAY -->
+<div class="overlay" id="pin-overlay" onclick="bgClick(event,'pin-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="pin-overlay-title">📍 New Pin</div>
+    <div style="padding:0 20px 4px;">
+      <div id="pin-type-tag"></div>
+      <div id="pin-coords-text" style="font-size:11px;color:var(--parchment);opacity:.55;margin-bottom:14px;"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Name</label><input class="field-input" id="pin-name" type="text" placeholder="e.g. North bank, Dvojka..."></div>
+    <div class="field-group"><label class="field-label">Notes</label><textarea class="field-input" id="pin-notes" placeholder="Depth, best bait..." style="height:68px;"></textarea></div>
+    <button class="btn-primary" id="pin-save-btn" onclick="savePin()">Save Pin</button>
+    <button class="btn-danger" id="pin-delete-btn" onclick="deletePin()" style="display:none">🗑 Delete Pin</button>
+    <button class="btn-ghost" onclick="closeOverlay('pin-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- PROFILE EDIT -->
+<div class="overlay" id="profile-overlay" onclick="bgClick(event,'profile-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Edit Profile</div>
+    <div class="avatar-upload-big" id="edit-avatar-wrap">
+      <span id="edit-av-initials">?</span>
+      <div class="avatar-upload-overlay">✏️</div>
+      <input type="file" accept="image/*" onchange="handleAvatarUpload(event)">
+    </div>
+    <div class="field-group"><label class="field-label">Display Name</label><input class="field-input" id="edit-name" type="text"></div>
+    <div class="field-group"><label class="field-label">Bio</label><textarea class="field-input" id="edit-bio" style="height:68px;"></textarea></div>
+    <button class="btn-primary" onclick="saveProfile()">Save Profile</button>
+    <button class="btn-ghost" onclick="closeOverlay('profile-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- ADD LAKE -->
+<div class="overlay" id="addlake-overlay" onclick="bgClick(event,'addlake-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Add Lake 🏞️</div>
+    <div class="field-group"><label class="field-label">Lake Name</label><input class="field-input" id="lake-name" type="text" placeholder="e.g. Krog, Mura, Drava..."></div>
+    <div class="field-group"><label class="field-label">Location / Notes</label><input class="field-input" id="lake-location" type="text" placeholder="e.g. Slovenia..."></div>
+    <button class="btn-primary" id="save-lake-btn" onclick="saveLake()">Add Lake</button>
+    <button class="btn-ghost" onclick="closeOverlay('addlake-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- ADD FISH -->
+<div class="overlay" id="addfish-overlay" onclick="bgClick(event,'addfish-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Add Fish 🐟</div>
+    <div class="photos-section">
+      <label class="field-label">Photo</label>
+      <div class="photo-slot" id="fish-photo-slot" style="width:100%;aspect-ratio:16/9;border-radius:14px;">
+        <div class="photo-slot-icon" style="font-size:28px;">📷</div>
+        <div style="font-size:12px;color:var(--parchment);position:relative;z-index:1;opacity:.5;">Tap to add photo</div>
+        <input type="file" accept="image/*" onchange="handleFishPhoto(event)">
+      </div>
+    </div>
+    <div class="field-group"><label class="field-label">Fish Name</label><input class="field-input" id="fish-name" type="text" placeholder="e.g. Helga"></div>
+    <div class="field-group"><label class="field-label">Species</label><input class="field-input" id="fish-species" type="text" placeholder="e.g. Mirror Carp..."></div>
+    <div class="field-row">
+      <div><label class="field-label">Weight (kg)</label><input class="field-input" id="fish-weight" type="number" step="0.1" placeholder="0.0"></div>
+      <div><label class="field-label">Length (cm)</label><input class="field-input" id="fish-length" type="number" placeholder="0"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Markings / Notes</label><textarea class="field-input" id="fish-markings" placeholder="Unique markings, scars..."></textarea></div>
+    <button class="btn-primary" id="save-fish-btn" onclick="saveFish()">Add to Database</button>
+    <button class="btn-ghost" onclick="closeOverlay('addfish-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- EDIT FISH -->
+<div class="overlay" id="editfish-overlay" onclick="bgClick(event,'editfish-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">✏️ Edit Fish</div>
+    <div class="photos-section">
+      <label class="field-label">Photos · Tap ★ to set cover</label>
+      <button type="button" class="photos-add-btn">📷 Add Photos<input type="file" accept="image/*" multiple onchange="handleFishEditPhoto(event)"></button>
+      <div class="photos-grid" id="fe-photos-grid"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Fish Name</label><input class="field-input" id="fe-name" type="text"></div>
+    <div class="field-group"><label class="field-label">Species</label><input class="field-input" id="fe-species" type="text"></div>
+    <div class="field-row">
+      <div><label class="field-label">Weight (kg)</label><input class="field-input" id="fe-weight" type="number" step="0.1"></div>
+      <div><label class="field-label">Length (cm)</label><input class="field-input" id="fe-length" type="number"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Markings / Notes</label><textarea class="field-input" id="fe-markings" style="height:76px;"></textarea></div>
+    <button class="btn-primary" id="save-editfish-btn" onclick="saveEditFish()">Save Changes</button>
+    <button class="btn-ghost" onclick="closeOverlay('editfish-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- ADD FISH CATCH -->
+<div class="overlay" id="addfish-catch-overlay" onclick="bgClick(event,'addfish-catch-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">🎣 New Catch</div>
+    <div class="photos-section">
+      <label class="field-label">Photo (optional)</label>
+      <div class="photo-slot" id="fc-photo-slot" style="width:100%;aspect-ratio:16/9;border-radius:14px;">
+        <div class="photo-slot-icon" style="font-size:28px;">📷</div>
+        <div style="font-size:12px;color:var(--parchment);position:relative;z-index:1;opacity:.5;">Tap to add photo</div>
+        <input type="file" accept="image/*" onchange="handleFishCatchPhoto(event)">
+      </div>
+    </div>
+    <div class="field-row">
+      <div><label class="field-label">Date</label><input class="field-input" id="fc-date" type="date"></div>
+      <div><label class="field-label">Time</label><input class="field-input" id="fc-time" type="time"></div>
+    </div>
+    <div class="field-group"><label class="field-label">Weight (kg)</label><input class="field-input" id="fc-weight" type="number" step="0.1" placeholder="0.0"></div>
+    <div class="field-group"><label class="field-label">Notes</label><textarea class="field-input" id="fc-notes" placeholder="Bait, weather, notes..." style="height:68px;"></textarea></div>
+    <button class="btn-primary" id="save-fish-catch-btn" onclick="saveNewFishCatch()">Save Catch</button>
+    <button class="btn-ghost" onclick="closeOverlay('addfish-catch-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- ADD TO LAKE DB (single) -->
+<div class="overlay" id="addtodb-overlay" onclick="bgClick(event,'addtodb-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Add to Lake DB 🐟</div>
+    <div style="padding:0 20px;">
+      <div class="catch-preview" id="addtodb-preview"></div>
+      <label class="field-label">Select Lake</label>
+      <select class="field-input" id="addtodb-lake" style="margin-bottom:13px;cursor:pointer;"><option value="">Choose a lake...</option></select>
+      <label class="field-label">Markings / Extra Notes</label>
+      <textarea class="field-input" id="addtodb-markings" placeholder="Unique markings, scars..." style="height:68px;"></textarea>
+    </div>
+    <button class="btn-primary" id="addtodb-btn" onclick="saveToDb()">Add to Database</button>
+    <button class="btn-ghost" onclick="closeOverlay('addtodb-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- BULK ADD TO DB -->
+<div class="overlay" id="bulk-overlay" onclick="bgClick(event,'bulk-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">📥 Bulk Add to DB</div>
+    <div style="padding:0 20px 14px;">
+      <div style="font-size:13px;color:var(--parchment);opacity:.7;margin-bottom:14px;" id="bulk-desc">Scanning all catches...</div>
+      <div id="bulk-list"></div>
+    </div>
+    <button class="btn-primary" id="bulk-confirm-btn" onclick="bulkAddToDb()">Add Selected</button>
+    <button class="btn-ghost" onclick="closeOverlay('bulk-overlay')">Cancel</button>
+  </div>
+</div>
+
+<!-- IDENTIFY -->
+<div class="overlay" id="identify-overlay" onclick="bgClick(event,'identify-overlay')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">🔍 Identify Fish</div>
+    <div style="padding:0 20px 0;">
+      <label class="field-label">Photo of mystery fish</label>
+      <div class="identify-slot" id="identify-slot">
+        <div style="font-size:36px;opacity:.3;position:relative;z-index:1;">📷</div>
+        <div style="font-size:12px;color:var(--parchment);position:relative;z-index:1;opacity:.5;">Tap to upload photo</div>
+        <input type="file" accept="image/*" onchange="handleIdentifyPhoto(event)">
+      </div>
+      <div class="filter-box">
+        <div class="filter-box-title">🎯 Narrow down the search</div>
+        <div class="filter-row">
+          <select class="filter-sel" id="id-species" onchange="updateFilterBadge()"><option value="">All species</option></select>
+          <select class="filter-sel" id="id-weight" onchange="updateFilterBadge()">
+            <option value="">Any weight</option><option value="0-5">Under 5 kg</option>
+            <option value="5-10">5-10 kg</option><option value="10-15">10-15 kg</option>
+            <option value="15-20">15-20 kg</option><option value="20-30">20-30 kg</option><option value="30-999">30 kg+</option>
+          </select>
+        </div>
+        <div class="filter-badge" id="filter-badge"></div>
+      </div>
+      <div id="identify-result"></div>
+    </div>
+    <button class="btn-primary" id="identify-run-btn" onclick="runIdentify()" style="display:none">Identify Fish 🔍</button>
+    <button class="btn-ghost" onclick="closeOverlay('identify-overlay')">Cancel</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut,updateProfile}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import{getFirestore,collection,addDoc,onSnapshot,deleteDoc,doc,setDoc,getDoc,updateDoc,query,orderBy,getDocs}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+var FB={apiKey:"AIzaSyAKZloI4aFuWrnlLAi8dyD7phgvvSMJBWs",authDomain:"catch-log-e9c40.firebaseapp.com",projectId:"catch-log-e9c40",storageBucket:"catch-log-e9c40.firebasestorage.app",messagingSenderId:"178719858483",appId:"1:178719858483:web:a1a8242e1e7c1149ba6846"};
+var GEMINI='AIzaSyB36vBpvLXp3dqr22LKoit6N-xev6KSgl0';
+var ADMIN_EMAIL='davidkreslin1@gmail.com';
+var CLOUDINARY_CLOUD='dol7mvlww',CLOUDINARY_PRESET='ml_default';
+var fbapp=initializeApp(FB),auth=getAuth(fbapp),db=getFirestore(fbapp);
+
+function isAdmin(){return !!(me&&me.email&&me.email.toLowerCase()===ADMIN_EMAIL.toLowerCase());}
+function el(id){return document.getElementById(id);}
+
+// STATE
+var me=null,myProfile=null,catches=[],fishDB=[],lakes=[],allPins=[];
+var currentSort='all',viewMode='grid2',currentLakeId=null;
+var uploadedPhotos=[],editPhotos=[];
+var coverPhotoIndex=0,editCoverPhotoIndex=0;
+var fishPhotoData=null,identifyPhotoData=null,newAvatarData=null;
+var currentDetailId=null,editCatchId=null,addToDbCatchId=null,editPinId=null;
+var leafletMap=null,fmpLeaflet=null,fmpMarker=null,fmpType=null,fmpLat=null,fmpLng=null;
+var dropPinMode=false,dropPinType='green',pendingPinLat=null,pendingPinLng=null;
+var catchBankLat=null,catchBankLng=null,catchBankName='';
+var editBankLat=null,editBankLng=null,editBankName='';
+var editSpotLat=null,editSpotLng=null,editSpotName='';
+var catchSpotLat=null,catchSpotLng=null,catchSpotName='';
+var unsubCatches=null,unsubNotifs=null,unsubDB=null,unsubLakes=null,unsubPins=null;
+var adminCurrentTab='catches',spotSelectorMode='bank';
+var currentFishId=null,fishEditPhotos=[],fishEditCoverIdx=0,fishCatchPhoto=null;
+var feedSearchQuery='',dbSearchQuery='';
+var dbSpeciesFilter='',dbSortMode='name';
+var lbPhotos=[],lbIndex=0;
+var detailPhotos=[];
+
+// AUTH
+window.switchAuthTab=function(tab){
+  el('auth-login-form').style.display=tab==='login'?'block':'none';
+  el('auth-register-form').style.display=tab==='register'?'block':'none';
+  document.querySelectorAll('.auth-tab').forEach(function(t,i){t.classList.toggle('active',i===0?tab==='login':tab==='register');});
+  el('auth-error').textContent='';
+};
+window.doLogin=async function(){
+  var email=el('login-email').value.trim(),pw=el('login-password').value,btn=el('login-btn');
+  btn.disabled=true;btn.textContent='Logging in...';el('auth-error').textContent='';
+  try{await signInWithEmailAndPassword(auth,email,pw);}
+  catch(e){el('auth-error').textContent=authErr(e.code);btn.disabled=false;btn.textContent='Login';}
+};
+window.doRegister=async function(){
+  var name=el('reg-name').value.trim(),email=el('reg-email').value.trim(),pw=el('reg-password').value;
+  if(!name){el('auth-error').textContent='Please enter your name.';return;}
+  var btn=el('reg-btn');btn.disabled=true;btn.textContent='Creating account...';
+  try{
+    var cred=await createUserWithEmailAndPassword(auth,email,pw);
+    await updateProfile(cred.user,{displayName:name});
+    await setDoc(doc(db,'users',cred.user.uid),{name:name,email:email,bio:'',avatar:null,createdAt:Date.now()});
+  }catch(e){el('auth-error').textContent=authErr(e.code);btn.disabled=false;btn.textContent='Create Account';}
+};
+function authErr(code){
+  var m={'auth/user-not-found':'No account with that email.','auth/wrong-password':'Wrong password.',
+    'auth/invalid-credential':'Wrong email or password.','auth/email-already-in-use':'Email already registered.',
+    'auth/weak-password':'Password needs 6+ characters.','auth/invalid-email':'Invalid email.'};
+  return m[code]||'Something went wrong.';
+}
+onAuthStateChanged(auth,async function(user){
+  el('loading-screen').style.display='none';
+  if(user){me=user;await loadProfile();showApp();}
+  else{me=null;myProfile=null;showAuth();}
+});
+async function loadProfile(){
+  var snap=await getDoc(doc(db,'users',me.uid));
+  myProfile=snap.exists()?snap.data():{name:me.displayName||'Angler',email:me.email,bio:'',avatar:null};
+  if(!snap.exists())await setDoc(doc(db,'users',me.uid),Object.assign({},myProfile,{createdAt:Date.now()}));
+}
+function showAuth(){
+  var tabs=['feed','map','db','stats','profile','admin'];
+  tabs.forEach(function(t){var s=el('screen-'+t);if(s)s.classList.remove('active');});
+  el('screen-auth').classList.add('active');
+  el('bottom-nav').style.display='none';
+  el('notif-panel').classList.remove('open');
+  [unsubCatches,unsubNotifs,unsubDB,unsubLakes,unsubPins].forEach(function(u){if(u)u();});
+  unsubCatches=unsubNotifs=unsubDB=unsubLakes=unsubPins=null;
+  catches=[];fishDB=[];lakes=[];allPins=[];
+}
+function showApp(){
+  el('screen-auth').classList.remove('active');
+  el('bottom-nav').style.display='flex';
+  var adminBtn=el('nav-admin');
+  if(adminBtn)adminBtn.style.display=isAdmin()?'flex':'none';
+  loadLakesEager();
+  subscribePins();
+  subscribeNotifs();
+  showTab('feed');
+}
+function loadLakesEager(){
+  if(unsubLakes)return;
+  unsubLakes=onSnapshot(query(collection(db,'lakes'),orderBy('createdAt','asc')),function(snap){
+    lakes=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+  });
+}
+
+// NAV
+var ALL_TABS=['feed','map','db','stats','profile','admin'];
+window.showTab=function(tab){
+  ALL_TABS.forEach(function(t){
+    var sc=el('screen-'+t);if(sc)sc.classList.remove('active');
+    var nb=el('nav-'+t);if(nb)nb.classList.remove('active');
+  });
+  var sc=el('screen-'+tab);if(sc)sc.classList.add('active');
+  var nb=el('nav-'+tab);if(nb)nb.classList.add('active');
+  if(tab==='feed')initFeed();
+  else if(tab==='map')initMap();
+  else if(tab==='db')initDB();
+  else if(tab==='stats')renderStats();
+  else if(tab==='profile')renderProfile();
+  else if(tab==='admin'&&isAdmin())renderAdmin();
+};
+
+// FEED
+function initFeed(){
+  if(unsubCatches)return;
+  unsubCatches=onSnapshot(query(collection(db,'catches'),orderBy('createdAt','desc')),function(snap){
+    catches=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    el('feed-spinner').style.display='none';
+    renderFeed();
+    if(leafletMap)renderMapMarkers();
+  },function(){el('feed-spinner').innerHTML='<div style="color:#e07070;text-align:center;padding:20px">Connection error</div>';});
+}
+window.setView=function(mode){
+  viewMode=mode;
+  ['grid2','grid1','list'].forEach(function(m){var b=el('view-btn-'+m);if(b)b.classList.toggle('active',m===mode);});
+  renderFeed();
+};
+window.switchSort=function(sort,elem){
+  currentSort=sort;
+  document.querySelectorAll('#screen-feed .sort-tab').forEach(function(t){t.classList.remove('active');});
+  if(elem)elem.classList.add('active');
+  renderFeed();
+};
+window.onFeedSearch=function(val){
+  feedSearchQuery=val.trim().toLowerCase();
+  var c=el('feed-search-clear');if(c)c.classList.toggle('show',feedSearchQuery.length>0);
+  renderFeed();
+};
+window.clearFeedSearch=function(){
+  feedSearchQuery='';
+  var i=el('feed-search');if(i)i.value='';
+  var c=el('feed-search-clear');if(c)c.classList.remove('show');
+  renderFeed();
+};
+function renderFeed(){
+  var cont=el('feed-content'),empty=el('feed-empty');
+  if(!catches.length){empty.style.display='block';cont.innerHTML='';return;}
+  empty.style.display='none';
+  var list=catches.slice();
+  // search filter
+  if(feedSearchQuery){
+    var q=feedSearchQuery;
+    list=list.filter(function(c){
+      return (c.name||'').toLowerCase().includes(q)||(c.species||'').toLowerCase().includes(q)||
+             (c.location||'').toLowerCase().includes(q)||(c.caughtBy||'').toLowerCase().includes(q)||
+             (c.bankName||'').toLowerCase().includes(q)||(c.catchSpotName||'').toLowerCase().includes(q)||
+             (c.notes||'').toLowerCase().includes(q);
+    });
+    if(!list.length){
+      cont.innerHTML='<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">No results</div><div class="empty-sub">Nothing matches "'+feedSearchQuery+'"</div></div>';
+      return;
+    }
+  }
+  if(currentSort==='weight')list.sort(function(a,b){return b.weight-a.weight;});
+  if(currentSort==='species'){renderGrouped(groupBy('species',list),cont);return;}
+  if(currentSort==='location'){renderGrouped(groupBy('location',list),cont);return;}
+  if(currentSort==='bankspot'){renderGrouped(groupByBankSpot(list),cont);return;}
+  if(currentSort==='date'){
+    list.sort(function(a,b){return new Date(b.date)-new Date(a.date);});
+    var g={};list.forEach(function(c){var k=c.date?c.date.substring(0,7):'?';if(!g[k])g[k]=[];g[k].push(c);});
+    renderGrouped(g,cont);return;
+  }
+  if(viewMode==='list')renderListView(list,cont);
+  else renderGrid(list,cont,viewMode==='grid1');
+}
+function groupBy(k,list){var g={};(list||catches).forEach(function(c){var v=c[k]||'Unknown';if(!g[v])g[v]=[];g[v].push(c);});return g;}
+function groupByBankSpot(list){var g={};(list||catches).forEach(function(c){var v=c.bankName||c.location||'No spot';if(!g[v])g[v]=[];g[v].push(c);});return g;}
+function mp(c){return c.photos&&c.photos.length?c.photos[0]:c.photo||null;}
+function rsum(c){if(!c.reactions)return'';var cn={};Object.values(c.reactions).forEach(function(r){cn[r.emoji]=(cn[r.emoji]||0)+1;});return Object.entries(cn).slice(0,3).map(function(e){return e[0]+(e[1]>1?e[1]:'');}).join('');}
+function cardHtml(c){
+  var p=mp(c),pc=(c.photos||[]).length;
+  var img=p?'<img class="catch-card-img" src="'+p+'" alt="">':'<div class="catch-card-ph">🐟</div>';
+  var cnt=pc>1?'<div class="photo-count">📷'+pc+'</div>':'';
+  var loc='📍 '+(c.location||'—')+(c.bankName?' · 🎣 '+c.bankName:'');
+  return '<div class="catch-card" onclick="openDetail(\''+c.id+'\')">'+
+    '<div class="catch-card-photos">'+img+cnt+'<div class="catch-card-overlay"></div></div>'+
+    '<div class="catch-card-body">'+
+    '<div class="catch-card-name">'+c.name+'</div>'+
+    '<div class="catch-card-species">'+c.species+'</div>'+
+    '<div class="catch-card-location">'+loc+'</div>'+
+    '<div class="catch-card-footer"><span class="catch-card-weight">'+(c.weight?c.weight+'kg':'—')+'</span><span class="catch-card-reactions">'+rsum(c)+'</span></div>'+
+    '<div class="catch-card-angler">🧑‍🎣 '+(c.caughtBy||'?')+'</div>'+
+    '</div></div>';
+}
+function renderGrid(list,cont,single){
+  var tw=list.reduce(function(s,c){return s+(c.weight||0);},0).toFixed(1);
+  cont.innerHTML='<div class="stats-bar"><div class="stat-pill">🐟 <b>'+list.length+'</b> catches</div><div class="stat-pill">⚖️ <b>'+tw+'</b> kg</div></div>'+
+    '<div class="feed-grid'+(single?' single-col':'')+'">'+list.map(cardHtml).join('')+'</div>';
+}
+function listItemHtml(c){
+  var p=mp(c);
+  var sub=c.species+' · '+(c.location||'?')+(c.bankName?' · 🎣 '+c.bankName:'')+' · '+(c.caughtBy||'?');
+  return '<div class="catch-list" onclick="openDetail(\''+c.id+'\')">'+
+    '<div class="catch-list-thumb">'+(p?'<img src="'+p+'" alt="">':'🐟')+'</div>'+
+    '<div class="catch-list-info"><div class="catch-list-name">'+c.name+'</div><div class="catch-list-sub">'+sub+'</div></div>'+
+    '<div class="catch-list-right"><div class="catch-list-weight">'+(c.weight?c.weight+'kg':'—')+'</div></div></div>';
+}
+function renderListView(list,cont){
+  var tw=list.reduce(function(s,c){return s+(c.weight||0);},0).toFixed(1);
+  cont.innerHTML='<div class="stats-bar"><div class="stat-pill">🐟 <b>'+list.length+'</b></div><div class="stat-pill">⚖️ <b>'+tw+'</b> kg</div></div>'+list.map(listItemHtml).join('');
+}
+function renderGrouped(groups,cont){
+  cont.innerHTML=Object.keys(groups).sort().map(function(k){return'<div class="group-section"><div class="group-label">'+k+' · '+groups[k].length+'</div>'+groups[k].map(listItemHtml).join('')+'</div>';}).join('');
+}
+
+// ADD CATCH
+window.openAddCatch=function(){
+  uploadedPhotos=[];coverPhotoIndex=0;
+  ['f-name','f-species','f-weight','f-location','f-notes'].forEach(function(id){el(id).value='';});
+  el('f-date').valueAsDate=new Date();
+  el('f-time').value=new Date().toTimeString().substring(0,5);
+  catchBankLat=catchBankLng=null;catchBankName='';
+  catchSpotLat=catchSpotLng=null;catchSpotName='';
+  el('bank-badge').textContent='';el('bank-badge').style.display='none';
+  el('catch-badge').textContent='';el('catch-badge').style.display='none';
+  refreshSpotDropdowns();
+  renderPhotoSlots();
+  el('add-overlay').classList.add('open');
+};
+
+// PHOTO HELPERS
+function renderPhotoSlots(){
+  el('photos-grid').innerHTML=uploadedPhotos.map(function(p,i){
+    var isCover=i===coverPhotoIndex;
+    var badge=isCover?'<div class="photo-cover-badge">★ Cover</div>':'<button class="photo-set-cover" onclick="setCover('+i+')">★ Cover</button>';
+    return'<div class="photo-slot filled'+(isCover?' cover-photo':'')+'"><img src="'+p+'" alt=""><button class="photo-remove" onclick="removePhoto('+i+')">✕</button>'+badge+'</div>';
+  }).join('');
+}
+window.setCover=function(i){coverPhotoIndex=i;renderPhotoSlots();};
+window.removePhoto=function(i){
+  uploadedPhotos.splice(i,1);
+  if(coverPhotoIndex>=uploadedPhotos.length)coverPhotoIndex=Math.max(0,uploadedPhotos.length-1);
+  renderPhotoSlots();
+};
+window.handleMultiPhoto=async function(e,mode){
+  var files=Array.from(e.target.files);if(!files.length)return;
+  e.target.value='';
+  var btn=e.target.closest('button')||e.target.closest('.photos-add-btn');
+  var origText=btn?btn.childNodes[0].textContent:'';
+  for(var i=0;i<files.length;i++){
+    if(btn)btn.childNodes[0].textContent='⬆️ Uploading '+(i+1)+'/'+files.length+'...';
+    var data=await readFileAsDataUrl(files[i]);
+    var url=await uploadToCloudinary(data);
+    if(mode==='edit')editPhotos.push(url);
+    else uploadedPhotos.push(url);
+    if(mode==='edit')renderEditPhotoSlots();else renderPhotoSlots();
+  }
+  if(btn)btn.childNodes[0].textContent=origText;
+  if(mode==='edit')renderEditPhotoSlots();else renderPhotoSlots();
+};
+function readFileAsDataUrl(file){return new Promise(function(res){var r=new FileReader();r.onload=function(ev){res(ev.target.result);};r.readAsDataURL(file);});}
+async function uploadToCloudinary(dataUrl){
+  var formData=new FormData();
+  formData.append('file',dataUrl);
+  formData.append('upload_preset',CLOUDINARY_PRESET);
+  var resp=await fetch('https://api.cloudinary.com/v1_1/'+CLOUDINARY_CLOUD+'/image/upload',{method:'POST',body:formData});
+  var data=await resp.json();
+  if(data.error)throw new Error(data.error.message);
+  return data.secure_url;
+}
+async function compress(dataUrl,maxW){
+  return new Promise(function(res){
+    var img=new Image();
+    img.onload=function(){
+      var c=document.createElement('canvas'),ratio=Math.min(1,maxW/img.width);
+      c.width=img.width*ratio;c.height=img.height*ratio;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      res(c.toDataURL('image/jpeg',0.80));
+    };img.src=dataUrl;
+  });
+}
+
+// SPOT SELECTION
+var spotSelectorContext='add'; // 'add' or 'edit'
+window.openSpotSelector=function(mode,context){
+  spotSelectorMode=mode;
+  spotSelectorContext=context||'add';
+  el('spot-select-title').textContent=mode==='bank'?'🎣 Select Bank Spot':'🐟 Select Catch Spot';
+  el('spot-search-input').value='';
+  renderSpotOptions('');
+  el('spot-select-overlay').classList.add('open');
+};
+function renderSpotOptions(filter){
+  var filtered=allPins.filter(function(p){
+    var matchType=spotSelectorMode==='bank'?p.pinType!=='gold':p.pinType==='gold';
+    if(!matchType)return false;
+    if(filter)return(p.name||'').toLowerCase().includes(filter.toLowerCase());
+    return true;
+  });
+  var list=el('spot-options-list'),empty=el('spot-options-empty');
+  if(!filtered.length){list.innerHTML='';if(empty)empty.style.display='block';return;}
+  if(empty)empty.style.display='none';
+  var selectedName=spotSelectorMode==='bank'?catchBankName:catchSpotName;
+  list.innerHTML=filtered.map(function(p){
+    var isSelected=p.name===selectedName;
+    var icon=p.pinType==='gold'?'🐟':'🎣';
+    return'<div class="spot-option'+(isSelected?' selected':'')+'" data-pin-id="'+p.id+'" onclick="selectSpotOption(\''+p.id+'\')">'+
+      '<div class="spot-option-icon">'+icon+'</div>'+
+      '<div><div class="spot-option-name">'+p.name+'</div>'+(p.notes?'<div class="spot-option-sub">'+p.notes+'</div>':'')+'</div></div>';
+  }).join('');
+}
+window.filterSpotOptions=function(val){renderSpotOptions(val);};
+window.selectSpotOption=function(pinId){
+  var pin=allPins.find(function(p){return p.id===pinId;});if(!pin)return;
+  if(spotSelectorContext==='edit'){
+    if(spotSelectorMode==='bank'){
+      editBankLat=pin.lat;editBankLng=pin.lng;editBankName=pin.name;
+      var btn=el('ef-bank-spot-btn');if(btn)btn.textContent='🎣 '+pin.name;
+      var b=el('ef-bank-badge');if(b){b.textContent='✓ '+pin.name;b.style.display='block';}
+    }else{
+      editSpotLat=pin.lat;editSpotLng=pin.lng;editSpotName=pin.name;
+      var btn=el('ef-catch-spot-btn');if(btn)btn.textContent='🐟 '+pin.name;
+      var b=el('ef-catch-badge');if(b){b.textContent='✓ '+pin.name;b.style.display='block';}
+    }
+  }else{
+    if(spotSelectorMode==='bank'){
+      catchBankLat=pin.lat;catchBankLng=pin.lng;catchBankName=pin.name;
+      el('bank-spot-btn').textContent='🎣 '+pin.name;
+      el('bank-badge').textContent='✓ '+pin.name;el('bank-badge').style.display='block';
+    }else{
+      catchSpotLat=pin.lat;catchSpotLng=pin.lng;catchSpotName=pin.name;
+      el('catch-spot-btn').textContent='🐟 '+pin.name;
+      el('catch-badge').textContent='✓ '+pin.name;el('catch-badge').style.display='block';
+    }
+  }
+  closeOverlay('spot-select-overlay');
+};
+
+// SAVE CATCH
+window.saveCatch=async function(){
+  var name=el('f-name').value.trim(),species=el('f-species').value.trim();
+  if(!name&&!species){alert('Please enter a name or species.');return;}
+  var btn=el('save-catch-btn');btn.disabled=true;btn.textContent='Saving...';
+  var location=el('f-location').value.trim()||catchBankName||catchSpotName||'Unknown';
+  var photos=uploadedPhotos.slice();
+  if(coverPhotoIndex>0&&coverPhotoIndex<photos.length){photos.unshift(photos.splice(coverPhotoIndex,1)[0]);}
+  try{
+    var ref=await addDoc(collection(db,'catches'),{
+      name:name||'Unnamed',species:species||'Unknown',
+      weight:parseFloat(el('f-weight').value)||0,
+      date:el('f-date').value,time:el('f-time').value,location:location,
+      bankLat:catchBankLat||null,bankLng:catchBankLng||null,bankName:catchBankName||'',
+      catchLat:catchSpotLat||null,catchLng:catchSpotLng||null,catchSpotName:catchSpotName||'',
+      lat:catchSpotLat||catchBankLat||null,lng:catchSpotLng||catchBankLng||null,
+      notes:el('f-notes').value.trim(),photos:photos,
+      caughtBy:myProfile?myProfile.name:(me.displayName||'Angler'),caughtById:me.uid,
+      reactions:{},createdAt:Date.now()
+    });
+    await addDoc(collection(db,'notifications'),{type:'new_catch',emoji:'🎣',
+      message:(myProfile?myProfile.name:'Someone')+' logged: '+(name||species),
+      catchId:ref.id,fromUid:me.uid,fromName:myProfile?myProfile.name:'Someone',createdAt:Date.now()});
+    closeOverlay('add-overlay');
+  }catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent='Save Catch 🎣';
+};
+
+// MAP PICKER (fullscreen, for add catch)
+window.openFMP=function(type,ctx){
+  fmpType=type;fmpLat=null;fmpLng=null;
+  fmpContext=ctx||'add';
+  if(fmpMarker&&fmpLeaflet){fmpLeaflet.removeLayer(fmpMarker);fmpMarker=null;}
+  el('fmp-title').textContent=type==='bank'?'🎣 Select Bank Spot':'🐟 Select Catch Spot';
+  el('fmp-hint').textContent=type==='bank'?'Tap where you fish from on the bank':'Tap exact spot in lake where you caught the fish';
+  el('fmp-confirm').disabled=true;
+  el('fmp').classList.add('open');
+  setTimeout(function(){
+    if(!fmpLeaflet){
+      fmpLeaflet=L.map('fmp-map',{zoomControl:true}).setView([46.5,15.0],11);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{attribution:'© CARTO',maxZoom:19}).addTo(fmpLeaflet);
+    }
+    if(navigator.geolocation){navigator.geolocation.getCurrentPosition(function(pos){fmpLeaflet.setView([pos.coords.latitude,pos.coords.longitude],14);},function(){},{timeout:5000});}
+    fmpLeaflet.off('click');
+    fmpLeaflet.on('click',function(e){
+      fmpLat=e.latlng.lat;fmpLng=e.latlng.lng;
+      if(fmpMarker)fmpLeaflet.removeLayer(fmpMarker);
+      var color=fmpType==='bank'?'#3a8f5f':'#c9a84c';
+      var icon=L.divIcon({html:'<div style="background:'+color+';width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.5);"></div>',iconSize:[32,32],iconAnchor:[16,32],className:''});
+      fmpMarker=L.marker([fmpLat,fmpLng],{icon:icon}).addTo(fmpLeaflet);
+      el('fmp-confirm').disabled=false;
+      el('fmp-hint').textContent='Pin placed! Tap Confirm or tap elsewhere to move it.';
+    });
+    fmpLeaflet.eachLayer(function(l){if(l instanceof L.Marker)fmpLeaflet.removeLayer(l);});
+    allPins.forEach(function(p){
+      var color=p.pinType==='gold'?'#c9a84c':'#3a8f5f';
+      var icon=L.divIcon({html:'<div style="background:'+color+';width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;opacity:.7;"></div>',iconSize:[20,20],iconAnchor:[10,20],className:''});
+      L.marker([p.lat,p.lng],{icon:icon}).addTo(fmpLeaflet).bindPopup('<b style="color:'+color+'">'+p.name+'</b><br><button onclick="fmpUsePin(\''+p.id+'\')" style="margin-top:5px;padding:4px 9px;background:rgba(212,148,74,.2);border:1px solid rgba(212,148,74,.4);border-radius:7px;color:#d4944a;font-size:11px;cursor:pointer;font-weight:600;">Use this spot</button>');
+    });
+    fmpLeaflet.invalidateSize();
+  },200);
+};
+window.fmpUsePin=function(pinId){
+  var pin=allPins.find(function(p){return p.id===pinId;});if(!pin)return;
+  applyFMP(pin.lat,pin.lng,pin.name,false);
+};
+window.confirmFMP=function(){
+  if(!fmpLat)return;
+  var def=fmpType==='bank'?'Bank spot':'Catch spot';
+  var name=prompt('Name this spot:',def)||def;
+  applyFMP(fmpLat,fmpLng,name,true);
+};
+function applyFMP(lat,lng,name,save){
+  if(fmpContext==='edit'){
+    if(fmpType==='bank'){
+      editBankLat=lat;editBankLng=lng;editBankName=name;
+      var btn=el('ef-bank-spot-btn');if(btn)btn.textContent='🎣 '+name;
+      var b=el('ef-bank-badge');if(b){b.textContent='✓ '+name;b.style.display='block';}
+    }else{
+      editSpotLat=lat;editSpotLng=lng;editSpotName=name;
+      var btn=el('ef-catch-spot-btn');if(btn)btn.textContent='🐟 '+name;
+      var b=el('ef-catch-badge');if(b){b.textContent='✓ '+name;b.style.display='block';}
+    }
+  }else{
+    if(fmpType==='bank'){
+      catchBankLat=lat;catchBankLng=lng;catchBankName=name;
+      el('bank-spot-btn').textContent='🎣 '+name;
+      el('bank-badge').textContent='✓ '+name;el('bank-badge').style.display='block';
+    }else{
+      catchSpotLat=lat;catchSpotLng=lng;catchSpotName=name;
+      el('catch-spot-btn').textContent='🐟 '+name;
+      el('catch-badge').textContent='✓ '+name;el('catch-badge').style.display='block';
+    }
+  }
+  if(save){addDoc(collection(db,'fishingspots'),{name:name,notes:'',lat:lat,lng:lng,
+    pinType:fmpType==='bank'?'green':'gold',
+    addedBy:myProfile?myProfile.name:(me.displayName||'Angler'),addedById:me.uid,createdAt:Date.now()});}
+  closeFMP();
+}
+window.closeFMP=function(){
+  el('fmp').classList.remove('open');
+  fmpType=null;fmpLat=null;fmpLng=null;fmpContext=null;
+  if(fmpMarker&&fmpLeaflet){fmpLeaflet.removeLayer(fmpMarker);fmpMarker=null;}
+};
+
+// FMP for EDIT mode
+var fmpContext='add'; // 'add' or 'edit'
+window.openFMPEdit=function(type){
+  openFMP(type,'edit');
+};
+
+// MAIN MAP
+function subscribePins(){
+  if(unsubPins)return;
+  unsubPins=onSnapshot(query(collection(db,'fishingspots'),orderBy('createdAt','desc')),function(snap){
+    allPins=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    if(leafletMap)renderMapMarkers();
+    refreshSpotDropdowns();
+    refreshEditSpotDropdowns();
+  });
+}
+function initMap(){
+  var mapH=Math.max(300,window.innerHeight-68-140);
+  el('map').style.height=mapH+'px';
+  if(!leafletMap){
+    leafletMap=L.map('map',{zoomControl:true}).setView([46.5,15.0],9);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{attribution:'© CARTO',maxZoom:19}).addTo(leafletMap);
+    if(navigator.geolocation){navigator.geolocation.getCurrentPosition(function(pos){leafletMap.setView([pos.coords.latitude,pos.coords.longitude],13);},function(){},{timeout:5000});}
+    leafletMap.on('click',function(e){
+      if(!dropPinMode)return;
+      pendingPinLat=e.latlng.lat;pendingPinLng=e.latlng.lng;
+      cancelDropPin();
+      el('pin-overlay-title').textContent=dropPinType==='gold'?'🐟 New Catch Spot':'🎣 New Bank Spot';
+      var tag=el('pin-type-tag');
+      tag.textContent=dropPinType==='gold'?'🐟 Gold — catch spot in lake':'🎣 Green — bank/fishing spot';
+      tag.style.background=dropPinType==='gold'?'rgba(212,148,74,.15)':'rgba(61,92,58,.15)';
+      tag.style.color=dropPinType==='gold'?'#d4944a':'#7a9e72';
+      tag.style.display='inline-block';tag.style.padding='4px 11px';tag.style.borderRadius='20px';tag.style.fontSize='11px';tag.style.fontWeight='600';tag.style.marginBottom='8px';
+      el('pin-coords-text').textContent='📍 '+pendingPinLat.toFixed(5)+', '+pendingPinLng.toFixed(5);
+      el('pin-name').value='';el('pin-notes').value='';
+      el('pin-delete-btn').style.display='none';editPinId=null;
+      el('pin-overlay').classList.add('open');
+    });
+  }
+  setTimeout(function(){leafletMap.invalidateSize();},150);
+  renderMapMarkers();
+}
+function renderMapMarkers(){
+  if(!leafletMap)return;
+  leafletMap.eachLayer(function(l){if(l instanceof L.Marker)leafletMap.removeLayer(l);});
+  allPins.forEach(function(p){
+    var isGold=p.pinType==='gold';
+    var bg=isGold?'#c9a84c':'#3a8f5f';
+    var em=isGold?'🐟':'🎣';
+    var icon=L.divIcon({html:'<div style="background:'+bg+';width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.5);"><span style="transform:rotate(45deg);font-size:14px">'+em+'</span></div>',iconSize:[32,32],iconAnchor:[16,32],className:''});
+    var canEdit=p.addedById===me.uid||isAdmin();
+    var editBtnHtml=canEdit?'<br><button class="popup-edit-btn" onclick="openEditPinOverlay(\''+p.id+'\')">✏️ Edit</button>':'';
+    var label=isGold?'🐟 Catch Spot':'🎣 Bank Spot';
+    L.marker([p.lat,p.lng],{icon:icon}).addTo(leafletMap)
+      .bindPopup('<div class="map-popup-name" style="color:'+bg+'">'+p.name+'</div>'+
+        '<div class="map-popup-sub"><small>'+label+'</small><br>'+(p.notes||'')+'<br><small>By '+(p.addedBy||'?')+'</small>'+editBtnHtml+'</div>');
+  });
+  var green=allPins.filter(function(p){return p.pinType!=='gold';}).length;
+  var gold=allPins.filter(function(p){return p.pinType==='gold';}).length;
+  var sub=el('map-sub');if(sub)sub.textContent='🎣 '+green+' bank  ·  🐟 '+gold+' catch spots';
+}
+window.activateDropPin=function(type){
+  dropPinMode=true;dropPinType=type;
+  el('map-btn-green').classList.toggle('active',type==='green');
+  el('map-btn-gold').classList.toggle('active',type==='gold');
+  el('map-hint').style.display='flex';
+  el('map-hint-text').textContent=type==='green'?'🎣 Tap the bank/shore where you fish from':'🐟 Tap exact spot in the lake';
+  if(leafletMap)leafletMap.getContainer().style.cursor='crosshair';
+};
+window.cancelDropPin=function(){
+  dropPinMode=false;
+  el('map-btn-green').classList.remove('active');el('map-btn-gold').classList.remove('active');
+  el('map-hint').style.display='none';
+  if(leafletMap)leafletMap.getContainer().style.cursor='';
+};
+window.openEditPinOverlay=function(pinId){
+  editPinId=pinId;
+  var p=allPins.find(function(x){return x.id===pinId;});if(!p)return;
+  var isGold=p.pinType==='gold';
+  el('pin-overlay-title').textContent=isGold?'✏️ Edit Catch Spot':'✏️ Edit Bank Spot';
+  var tag=el('pin-type-tag');
+  tag.textContent=isGold?'🐟 Gold — catch spot':'🎣 Green — bank spot';
+  tag.style.background=isGold?'rgba(212,148,74,.15)':'rgba(61,92,58,.15)';
+  tag.style.color=isGold?'#d4944a':'#7a9e72';
+  tag.style.display='inline-block';tag.style.padding='4px 11px';tag.style.borderRadius='20px';tag.style.fontSize='11px';tag.style.fontWeight='600';tag.style.marginBottom='8px';
+  el('pin-coords-text').textContent='📍 '+p.lat.toFixed(5)+', '+p.lng.toFixed(5);
+  el('pin-name').value=p.name||'';el('pin-notes').value=p.notes||'';
+  el('pin-delete-btn').style.display='block';
+  if(leafletMap)leafletMap.closePopup();
+  el('pin-overlay').classList.add('open');
+};
+window.savePin=async function(){
+  var name=el('pin-name').value.trim();if(!name){alert('Please enter a name.');return;}
+  var btn=el('pin-save-btn');btn.disabled=true;btn.textContent='Saving...';
+  try{
+    if(editPinId){await updateDoc(doc(db,'fishingspots',editPinId),{name:name,notes:el('pin-notes').value.trim()});}
+    else{await addDoc(collection(db,'fishingspots'),{name:name,notes:el('pin-notes').value.trim(),lat:pendingPinLat,lng:pendingPinLng,pinType:dropPinType,addedBy:myProfile?myProfile.name:(me.displayName||'Angler'),addedById:me.uid,createdAt:Date.now()});}
+    closeOverlay('pin-overlay');
+  }catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent=editPinId?'Save Changes':'Save Pin';
+};
+window.deletePin=async function(){
+  if(!editPinId||!confirm('Delete this pin?'))return;
+  try{await deleteDoc(doc(db,'fishingspots',editPinId));closeOverlay('pin-overlay');}
+  catch(e){alert('Error: '+e.message);}
+};
+
+// DETAIL VIEW
+window.openDetail=async function(id){
+  currentDetailId=id;
+  var c=catches.find(function(x){return x.id===id;});if(!c)return;
+  var photos=c.photos||(c.photo?[c.photo]:[]);
+  var isOwner=c.caughtById===me.uid||isAdmin();
+  var myR=c.reactions?c.reactions[me.uid]:null;
+  var cnts={};Object.values(c.reactions||{}).forEach(function(r){cnts[r.emoji]=(cnts[r.emoji]||0)+1;});
+  var comments=[];
+  try{var cs=await getDocs(collection(db,'catches',id,'comments'));comments=cs.docs.map(function(d){return Object.assign({id:d.id},d.data());}).sort(function(a,b){return a.createdAt-b.createdAt;});}catch(e){}
+
+  detailPhotos=photos;
+  var photoHtml=photos.length?photos.map(function(p,pi){return'<img class="detail-photo" src="'+p+'" alt="" onclick="openDetailPhoto('+pi+')">';}).join(''):'<div class="detail-photo-ph">🐟</div>';
+  var navBtns=photos.length>1?
+    '<button class="detail-nav-btn detail-nav-prev" onclick="detailScrollPrev()">‹</button>'+
+    '<button class="detail-nav-btn detail-nav-next" onclick="detailScrollNext()">›</button>':'';
+  var dotsHtml=photos.length>1?'<div class="detail-dots" id="detail-dots">'+photos.map(function(_,i){return'<div class="dot'+(i===0?' active':'')+'"></div>';}).join('')+'</div>':'';
+  var reactionBtns=Object.entries(cnts).map(function(e){return'<button class="reaction-btn'+(myR&&myR.emoji===e[0]?' reacted':'')+'" onclick="toggleReaction(\''+e[0]+'\')">'+e[0]+' <span class="reaction-count">'+e[1]+'</span></button>';}).join('');
+  var commentsHtml=comments.length?comments.map(cmHtml).join(''):'<div style="font-size:13px;color:var(--parchment);text-align:center;padding:12px 0;opacity:.5">No comments yet 💬</div>';
+  var notesHtml=c.notes?'<div class="detail-notes-wrap"><div class="detail-notes-label">📝 Notes</div><div class="detail-notes">'+c.notes+'</div></div>':'';
+  var spotInfo='';
+  if(c.bankName)spotInfo+='<div style="font-size:12px;color:var(--sage);margin-bottom:3px;">🎣 Bank: '+c.bankName+'</div>';
+  if(c.catchSpotName)spotInfo+='<div style="font-size:12px;color:var(--amber);">🐟 Catch spot: '+c.catchSpotName+'</div>';
+  var hasCoords=!!(c.lat&&c.lng);
+  var locStat=hasCoords
+    ?'<div class="detail-stat clickable" onclick="openMapForCatch(\''+id+'\')"><div class="detail-stat-label">📍 Location <span style="font-size:9px;color:var(--amber)">↗ map</span></div><div class="detail-stat-value" style="font-size:13px;">'+(c.location||'—')+'</div></div>'
+    :'<div class="detail-stat"><div class="detail-stat-label">📍 Location</div><div class="detail-stat-value" style="font-size:13px;">'+(c.location||'—')+'</div></div>';
+  var emojis=['🔥','💪','🏆','😍','🤯','👏','🎉','😂','🤩','❤️','🐟','⭐','🎣','😆','💦'];
+  var emojiPicker=emojis.map(function(e){return'<button class="emoji-option" onclick="toggleReaction(\''+e+'\')">'+e+'</button>';}).join('');
+
+  el('detail-content').innerHTML=
+    '<div class="detail-photos"><button class="detail-close" onclick="closeOverlay(\'detail-overlay\')">✕</button><div class="detail-photos-scroll" id="dscroll">'+photoHtml+'</div>'+navBtns+dotsHtml+'</div>'+
+    '<div class="detail-body">'+
+    '<div class="detail-name">'+c.name+'</div>'+
+    '<div class="detail-species">'+c.species+'</div>'+
+    '<div class="detail-angler">🧑‍🎣 Caught by <b>'+(c.caughtBy||'?')+'</b></div>'+
+    '<div class="detail-stats-grid">'+
+    '<div class="detail-stat"><div class="detail-stat-label">⚖️ Weight</div><div class="detail-stat-value">'+(c.weight?c.weight+' kg':'—')+'</div></div>'+
+    '<div class="detail-stat"><div class="detail-stat-label">📅 Date</div><div class="detail-stat-value">'+fmtDate(c.date)+'</div></div>'+
+    '<div class="detail-stat"><div class="detail-stat-label">🕐 Time</div><div class="detail-stat-value">'+(c.time||'—')+'</div></div>'+
+    locStat+
+    '</div>'+
+    (spotInfo?'<div style="margin-bottom:14px;">'+spotInfo+'</div>':'')+
+    notesHtml+
+    '<div class="reactions-wrap"><div class="reactions-label">Reactions</div>'+
+    '<div class="reactions-row" id="reactions-row">'+reactionBtns+'<button class="add-reaction-btn" onclick="togglePicker()">+</button></div>'+
+    '<div class="emoji-picker" id="emoji-picker" style="display:none">'+emojiPicker+'</div></div>'+
+    '<div class="comments-wrap"><div class="comments-label">Comments ('+comments.length+')</div>'+
+    '<div id="comments-list">'+commentsHtml+'</div>'+
+    '<div class="comment-input-wrap"><input class="comment-input" id="comment-input" placeholder="Add a comment..." type="text" onkeydown="if(event.key===\'Enter\')postComment()"><button class="comment-send" onclick="postComment()">➤</button></div></div>'+
+    (isOwner?'<button class="btn-edit" onclick="openEditCatch(\''+id+'\')">✏️ Edit Catch</button>':'')+
+    '<button class="btn-green" onclick="openAddToDb(\''+id+'\')">🐟 Add to Lake Database</button>'+
+    (isOwner?'<button class="btn-danger" onclick="deleteCatch(\''+id+'\')">🗑 Delete</button>':'')+
+    '</div>';
+
+  el('detail-overlay').classList.add('open');
+  if(photos.length>1){
+    var sc=el('dscroll');
+    sc.addEventListener('scroll',function(){
+      var idx=Math.round(sc.scrollLeft/sc.offsetWidth);
+      document.querySelectorAll('#detail-dots .dot').forEach(function(d,i){d.classList.toggle('active',i===idx);});
+    },{passive:true});
+  }
+};
+window.openMapForCatch=function(catchId){
+  var c=catches.find(function(x){return x.id===catchId;});
+  if(!c||(!c.lat&&!c.lng)){alert('No map coordinates for this catch.');return;}
+  closeOverlay('detail-overlay');showTab('map');
+  setTimeout(function(){
+    if(!leafletMap)return;
+    leafletMap.setView([c.lat,c.lng],15);
+    setTimeout(function(){
+      leafletMap.eachLayer(function(l){
+        if(!(l instanceof L.Marker))return;
+        var pos=l.getLatLng();
+        if(Math.abs(pos.lat-c.lat)<0.001&&Math.abs(pos.lng-c.lng)<0.001)l.openPopup();
+      });
+    },300);
+  },400);
+};
+function cmHtml(cm){
+  var ini=(cm.authorName||'?').charAt(0).toUpperCase();
+  var av=cm.authorAvatar?'<img src="'+cm.authorAvatar+'" alt="">':ini;
+  return'<div class="comment-item"><div class="comment-avatar">'+av+'</div><div class="comment-bubble"><div class="comment-author">'+(cm.authorName||'Angler')+'</div><div class="comment-text">'+cm.text+'</div><div class="comment-time">'+ago(cm.createdAt)+'</div></div></div>';
+}
+window.postComment=async function(){
+  var input=el('comment-input'),text=input.value.trim();if(!text||!currentDetailId)return;
+  input.value='';
+  var cm={text:text,authorName:myProfile?myProfile.name:(me.displayName||'Angler'),authorAvatar:myProfile?(myProfile.avatar||null):null,authorId:me.uid,createdAt:Date.now()};
+  try{
+    await addDoc(collection(db,'catches',currentDetailId,'comments'),cm);
+    var list=el('comments-list');
+    if(list){var ph=list.querySelector('div[style]');if(ph&&ph.textContent.includes('No comments'))ph.remove();list.insertAdjacentHTML('beforeend',cmHtml(cm));}
+    var c=catches.find(function(x){return x.id===currentDetailId;});
+    if(c&&c.caughtById!==me.uid)await addDoc(collection(db,'notifications'),{type:'comment',emoji:'💬',message:cm.authorName+' commented: "'+text.substring(0,40)+'"',catchId:currentDetailId,fromUid:me.uid,fromName:cm.authorName,createdAt:Date.now()});
+  }catch(e){console.error(e);}
+};
+window.toggleReaction=async function(emoji){
+  if(!currentDetailId||!me)return;
+  var c=catches.find(function(x){return x.id===currentDetailId;});if(!c)return;
+  var reactions=Object.assign({},c.reactions||{});
+  if(reactions[me.uid]&&reactions[me.uid].emoji===emoji)delete reactions[me.uid];
+  else{
+    reactions[me.uid]={emoji:emoji,name:myProfile?myProfile.name:'Angler'};
+    if(c.caughtById!==me.uid)await addDoc(collection(db,'notifications'),{type:'reaction',emoji:emoji,message:(myProfile?myProfile.name:'Someone')+' reacted '+emoji,catchId:currentDetailId,fromUid:me.uid,createdAt:Date.now()});
+  }
+  try{
+    await updateDoc(doc(db,'catches',currentDetailId),{reactions:reactions});c.reactions=reactions;
+    var myR=reactions[me.uid];var cnts={};Object.values(reactions).forEach(function(r){cnts[r.emoji]=(cnts[r.emoji]||0)+1;});
+    el('reactions-row').innerHTML=Object.entries(cnts).map(function(e){return'<button class="reaction-btn'+(myR&&myR.emoji===e[0]?' reacted':'')+'" onclick="toggleReaction(\''+e[0]+'\')">'+e[0]+' <span class="reaction-count">'+e[1]+'</span></button>';}).join('')+'<button class="add-reaction-btn" onclick="togglePicker()">+</button>';
+    el('emoji-picker').style.display='none';
+  }catch(e){console.error(e);}
+};
+window.togglePicker=function(){var p=el('emoji-picker');p.style.display=p.style.display==='none'?'flex':'none';};
+window.deleteCatch=async function(id){if(!confirm('Delete this catch?'))return;await deleteDoc(doc(db,'catches',id));closeOverlay('detail-overlay');};
+
+// EDIT CATCH
+window.openEditCatch=function(id){
+  editCatchId=id;
+  var c=catches.find(function(x){return x.id===id;});if(!c)return;
+  var ep=c.photos||(c.photo?[c.photo]:[]);
+  editPhotos=ep.slice();editCoverPhotoIndex=0;
+  el('ef-name').value=c.name||'';
+  el('ef-species').value=c.species||'';
+  el('ef-weight').value=c.weight||'';
+  el('ef-date').value=c.date||'';
+  el('ef-time').value=c.time||'';
+  el('ef-location').value=c.location||'';
+  el('ef-notes').value=c.notes||'';
+  // Populate bank/catch spot from existing catch data
+  editBankLat=c.bankLat||null;editBankLng=c.bankLng||null;editBankName=c.bankName||'';
+  editSpotLat=c.catchLat||null;editSpotLng=c.catchLng||null;editSpotName=c.catchSpotName||'';
+  var ebb=el('ef-bank-badge');
+  if(ebb){ebb.textContent=editBankName?'✓ '+editBankName:'';ebb.style.display=editBankName?'block':'none';}
+  var efbb=el('ef-bank-spot-btn');
+  if(efbb)efbb.textContent=editBankName?'🎣 '+editBankName:'🗺️ Drop on Map';
+  var ecb=el('ef-catch-badge');
+  if(ecb){ecb.textContent=editSpotName?'✓ '+editSpotName:'';ecb.style.display=editSpotName?'block':'none';}
+  refreshEditSpotDropdowns();
+  renderEditPhotoSlots();
+  closeOverlay('detail-overlay');
+  el('editcatch-overlay').classList.add('open');
+};
+function renderEditPhotoSlots(){
+  el('edit-photos-grid').innerHTML=editPhotos.map(function(p,i){
+    var isCover=i===editCoverPhotoIndex;
+    var badge=isCover?'<div class="photo-cover-badge">★ Cover</div>':'<button class="photo-set-cover" onclick="setEditCover('+i+')">★ Cover</button>';
+    return'<div class="photo-slot filled'+(isCover?' cover-photo':'')+'"><img src="'+p+'" alt=""><button class="photo-remove" onclick="removeEditPhoto('+i+')">✕</button>'+badge+'</div>';
+  }).join('');
+}
+window.setEditCover=function(i){editCoverPhotoIndex=i;renderEditPhotoSlots();};
+window.removeEditPhoto=function(i){
+  editPhotos.splice(i,1);
+  if(editCoverPhotoIndex>=editPhotos.length)editCoverPhotoIndex=Math.max(0,editPhotos.length-1);
+  renderEditPhotoSlots();
+};
+window.updateCatch=async function(){
+  if(!editCatchId)return;
+  var name=el('ef-name').value.trim(),species=el('ef-species').value.trim();
+  if(!name&&!species){alert('Please enter a name or species.');return;}
+  var btn=el('update-catch-btn');btn.disabled=true;btn.textContent='Saving...';
+  var location=el('ef-location').value.trim()||'Unknown';
+  var photos=editPhotos.slice();
+  if(editCoverPhotoIndex>0&&editCoverPhotoIndex<photos.length){photos.unshift(photos.splice(editCoverPhotoIndex,1)[0]);}
+  var c=catches.find(function(x){return x.id===editCatchId;});
+  // Use updated spots if set, else keep existing
+  function nn(v){return(v===undefined||v===null||v!==v)?null:v;}
+  var bLat=nn(editBankLat!==null?editBankLat:(c?c.bankLat:null));
+  var bLng=nn(editBankLng!==null?editBankLng:(c?c.bankLng:null));
+  var bName=editBankName||(c?c.bankName:'')||'';
+  var sLat=nn(editSpotLat!==null?editSpotLat:(c?c.catchLat:null));
+  var sLng=nn(editSpotLng!==null?editSpotLng:(c?c.catchLng:null));
+  var sName=editSpotName||(c?c.catchSpotName:'')||'';
+  var lat=nn(sLat||bLat||(c?c.lat:null));
+  var lng=nn(sLng||bLng||(c?c.lng:null));
+  try{
+    await updateDoc(doc(db,'catches',editCatchId),{name:name||'Unnamed',species:species||'Unknown',
+      weight:parseFloat(el('ef-weight').value)||0,date:el('ef-date').value,
+      time:el('ef-time').value,location:location,
+      bankLat:bLat,bankLng:bLng,bankName:bName,
+      catchLat:sLat,catchLng:sLng,catchSpotName:sName,
+      lat:lat,lng:lng,
+      notes:el('ef-notes').value.trim(),photos:photos});
+    closeOverlay('editcatch-overlay');
+  }catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent='Save Changes';
+};
+
+// ADD TO LAKE DB
+window.openAddToDb=function(catchId){
+  addToDbCatchId=catchId;
+  var c=catches.find(function(x){return x.id===catchId;});if(!c)return;
+  var p=mp(c);
+  el('addtodb-preview').innerHTML=(p?'<img src="'+p+'" alt="">':'')+
+    '<div class="catch-preview-info"><div class="catch-preview-name">'+c.name+'</div>'+
+    '<div class="catch-preview-sub">'+c.species+(c.weight?' · ⚖️ '+c.weight+' kg':'')+' · 📅 '+fmtDate(c.date)+'</div></div>';
+  var sel=el('addtodb-lake');
+  sel.innerHTML='<option value="">Choose a lake...</option>'+lakes.map(function(l){return'<option value="'+l.id+'">'+l.name+'</option>';}).join('');
+  if(currentLakeId)sel.value=currentLakeId;
+  el('addtodb-markings').value='';
+  closeOverlay('detail-overlay');
+  el('addtodb-overlay').classList.add('open');
+};
+window.saveToDb=async function(){
+  var lakeId=el('addtodb-lake').value;if(!lakeId){alert('Please select a lake.');return;}
+  var c=catches.find(function(x){return x.id===addToDbCatchId;});if(!c)return;
+  var btn=el('addtodb-btn');btn.disabled=true;btn.textContent='Adding...';
+  try{
+    await addDoc(collection(db,'lakes',lakeId,'fish'),{name:c.name||'Unnamed',species:c.species||'Unknown',
+      weight:c.weight||0,length:0,markings:el('addtodb-markings').value.trim(),
+      photo:mp(c)||null,fromCatchId:c.id,createdAt:Date.now()});
+    closeOverlay('addtodb-overlay');
+    var lake=lakes.find(function(l){return l.id===lakeId;});
+    alert(c.name+' added to '+(lake?lake.name:'lake')+'! 🐟');
+  }catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent='Add to Database';
+};
+
+// BULK ADD TO DB
+window.openBulkAdd=async function(){
+  if(!lakes.length){alert('Please add at least one lake first!');return;}
+  var btn=el('bulk-confirm-btn');
+  var list=el('bulk-list');
+  var desc=el('bulk-desc');
+  btn.style.display='none';
+  list.innerHTML='<div style="text-align:center;padding:20px;color:var(--parchment);opacity:.5;font-size:13px">Scanning all lakes...</div>';
+  if(desc)desc.textContent='Scanning all catches and lakes...';
+  el('bulk-overlay').classList.add('open');
+
+  // Collect all fromCatchIds already in ANY lake
+  var allImported=new Set();
+  try{
+    for(var li=0;li<lakes.length;li++){
+      var snap=await getDocs(collection(db,'lakes',lakes[li].id,'fish'));
+      snap.docs.forEach(function(d){var fid=d.data().fromCatchId;if(fid)allImported.add(fid);});
+    }
+  }catch(e){console.error(e);}
+
+  // Filter out already imported catches
+  var notImported=catches.filter(function(c){
+    return c.name&&c.name!=='Unnamed'&&!allImported.has(c.id);
+  });
+
+  if(!notImported.length){
+    if(desc)desc.textContent='All catches already imported!';
+    list.innerHTML='<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-title">All done!</div><div class="empty-sub">Every catch is already in the database.</div></div>';
+    btn.style.display='none';
+    return;
+  }
+
+  // Match each catch to a lake by location name (fuzzy: includes)
+  // Unmatched go to "No matching lake" group
+  function matchLake(c){
+    var loc=(c.location||'').toLowerCase().trim();
+    var bank=(c.bankName||'').toLowerCase().trim();
+    // exact match first
+    var exact=lakes.find(function(l){return l.name.toLowerCase()===loc||l.name.toLowerCase()===bank;});
+    if(exact)return exact;
+    // contains match
+    var partial=lakes.find(function(l){
+      var ln=l.name.toLowerCase();
+      return loc.includes(ln)||ln.includes(loc)||(bank&&(bank.includes(ln)||ln.includes(bank)));
+    });
+    return partial||null;
+  }
+
+  // Group by matched lake
+  var groups={};  // lakeId or '__none__' -> {lake, catches[]}
+  notImported.forEach(function(c){
+    var lake=matchLake(c);
+    var key=lake?lake.id:'__none__';
+    if(!groups[key])groups[key]={lake:lake,items:[]};
+    groups[key].items.push(c);
+  });
+
+  if(desc)desc.textContent=notImported.length+' new catches found · grouped by lake';
+
+  var html='';
+  Object.keys(groups).forEach(function(key){
+    var g=groups[key];
+    var lakeName=g.lake?g.lake.name:'⚠️ No matching lake';
+    var lakeColor=g.lake?'var(--amber)':'#e07070';
+    html+='<div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:'+lakeColor+';margin:14px 0 8px;display:flex;align-items:center;gap:8px;">'+
+      '<span>'+lakeName+'</span><span style="flex:1;height:1px;background:rgba(255,255,255,.07);display:inline-block;"></span>'+
+      '<span style="opacity:.6;">'+g.items.length+' catch'+(g.items.length>1?'es':'')+'</span></div>';
+    if(!g.lake){
+      html+='<div style="font-size:11px;color:#e07070;opacity:.7;margin-bottom:8px;padding:8px;background:rgba(224,112,112,.08);border-radius:8px;">These catches have no matching lake name. Create a lake with the same name or they will be skipped.</div>';
+    }
+    g.items.forEach(function(c){
+      var p=mp(c);
+      var thumb=p?'<img src="'+p+'" style="width:100%;height:100%;object-fit:cover;" alt="">':'🐟';
+      html+='<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,248,235,.06);">'+
+        '<input type="checkbox" class="bulk-cb" data-id="'+c.id+'" data-lake-id="'+(g.lake?g.lake.id:'')+'" '+(g.lake?'checked':'disabled')+' style="width:18px;height:18px;accent-color:var(--amber);flex-shrink:0;">'+
+        '<div style="width:44px;height:44px;border-radius:10px;overflow:hidden;flex-shrink:0;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:18px;">'+thumb+'</div>'+
+        '<div style="flex:1;min-width:0;">'+
+        '<div style="font-size:14px;font-weight:600;color:var(--cream);">'+c.name+'</div>'+
+        '<div style="font-size:11px;color:var(--parchment);opacity:.6;">'+c.species+(c.weight?' · '+c.weight+'kg':'')+(c.location?' · '+c.location:'')+'</div></div></div>';
+    });
+  });
+  list.innerHTML=html;
+  btn.style.display='block';
+};
+
+window.bulkAddToDb=async function(){
+  var cbs=Array.from(document.querySelectorAll('.bulk-cb:checked:not(:disabled)'));
+  if(!cbs.length){alert('No catches selected.');return;}
+  var btn=el('bulk-confirm-btn');btn.disabled=true;btn.textContent='Adding...';
+  var added=0,skipped=0;
+  for(var i=0;i<cbs.length;i++){
+    var catchId=cbs[i].dataset.id;
+    var lakeId=cbs[i].dataset.lakeId;
+    if(!lakeId){skipped++;continue;}
+    var c=catches.find(function(x){return x.id===catchId;});
+    if(!c){skipped++;continue;}
+    try{
+      await addDoc(collection(db,'lakes',lakeId,'fish'),{
+        name:c.name||'Unnamed',species:c.species||'Unknown',weight:c.weight||0,length:0,
+        markings:'',photo:mp(c)||null,fromCatchId:c.id,createdAt:Date.now()
+      });
+      added++;
+    }catch(e){console.error(e);skipped++;}
+  }
+  closeOverlay('bulk-overlay');
+  var msg=added+' fish added to their lakes!';
+  if(skipped)msg+=' ('+skipped+' skipped — no matching lake)';
+  alert(msg+' 🐟');
+  btn.disabled=false;btn.textContent='Add Selected';
+};
+
+// LAKE DB
+function initDB(){
+  // unsubLakes already running from showApp
+  renderLakeTabs();
+  if(lakes.length){
+    el('db-no-lake').style.display='none';el('db-main').style.display='block';
+    if(!currentLakeId||!lakes.find(function(l){return l.id===currentLakeId;})){
+      currentLakeId=null;selectLake(lakes[0].id);
+    }else{
+      renderLakeTabs();
+    }
+  }else{
+    el('db-no-lake').style.display='block';el('db-main').style.display='none';
+    // Subscribe to lake updates for DB tab
+    if(!unsubLakes){
+      unsubLakes=onSnapshot(query(collection(db,'lakes'),orderBy('createdAt','asc')),function(snap){
+        lakes=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+        renderLakeTabs();
+        if(lakes.length){el('db-no-lake').style.display='none';el('db-main').style.display='block';if(!currentLakeId)selectLake(lakes[0].id);}
+      });
+    }
+  }
+}
+function renderLakeTabs(){
+  var lt=el('lake-tabs');if(!lt)return;
+  lt.innerHTML=lakes.map(function(l){return'<button class="lake-tab-btn'+(l.id===currentLakeId?' active':'')+'" onclick="selectLake(\''+l.id+'\')">'+l.name+'</button>';}).join('')+'<button class="lake-tab-btn add-btn" onclick="openAddLake()">+ Add Lake</button>';
+}
+window.selectLake=function(id){
+  currentLakeId=id;renderLakeTabs();
+  dbSearchQuery='';dbSpeciesFilter='';dbSortMode='name';
+  var ds=el('db-search');if(ds)ds.value='';var dc=el('db-search-clear');if(dc)dc.classList.remove('show');
+  // reset filter bar UI
+  document.querySelectorAll('.db-species-chip').forEach(function(c,i){c.classList.toggle('active',i===0);});
+  document.querySelectorAll('.db-sort-chip').forEach(function(c,i){c.classList.toggle('active',i===0);});
+  if(unsubDB){unsubDB();unsubDB=null;}
+  fishDB=[];el('db-spinner').style.display='block';el('db-content').innerHTML='';el('db-empty').style.display='none';
+  unsubDB=onSnapshot(query(collection(db,'lakes',id,'fish'),orderBy('name','asc')),function(snap){
+    fishDB=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    el('db-spinner').style.display='none';renderDB();
+  });
+};
+window.setDbSpecies=function(species,btn){
+  dbSpeciesFilter=species;
+  document.querySelectorAll('.db-species-chip').forEach(function(c){c.classList.remove('active');});
+  if(btn)btn.classList.add('active');
+  renderDB();
+};
+window.setDbSort=function(mode,btn){
+  dbSortMode=mode;
+  document.querySelectorAll('.db-sort-chip').forEach(function(c){c.classList.remove('active');});
+  if(btn)btn.classList.add('active');
+  renderDB();
+};
+window.openAddLake=function(){el('lake-name').value='';el('lake-location').value='';el('addlake-overlay').classList.add('open');};
+window.saveLake=async function(){
+  var name=el('lake-name').value.trim();if(!name){alert('Please enter a lake name.');return;}
+  var btn=el('save-lake-btn');btn.disabled=true;btn.textContent='Saving...';
+  try{var ref=await addDoc(collection(db,'lakes'),{name:name,location:el('lake-location').value.trim(),createdAt:Date.now()});closeOverlay('addlake-overlay');selectLake(ref.id);}
+  catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent='Add Lake';
+};
+window.onDbSearch=function(val){
+  dbSearchQuery=val.trim().toLowerCase();
+  var c=el('db-search-clear');if(c)c.classList.toggle('show',dbSearchQuery.length>0);
+  renderDB();
+};
+window.clearDbSearch=function(){
+  dbSearchQuery='';var i=el('db-search');if(i)i.value='';
+  var c=el('db-search-clear');if(c)c.classList.remove('show');
+  renderDB();
+};
+function renderDB(){
+  var cont=el('db-content'),empty=el('db-empty');
+  var sw=el('db-search-wrap');if(sw)sw.style.display=fishDB.length?'block':'none';
+  var fb=el('db-filter-bar');if(fb)fb.style.display=fishDB.length?'flex':'none';
+  if(!fishDB.length){empty.style.display='block';cont.innerHTML='';return;}
+  empty.style.display='none';
+  var lake=lakes.find(function(l){return l.id===currentLakeId;}),lakeName=lake?lake.name:'';
+  var list=fishDB.slice();
+  // text search
+  if(dbSearchQuery){
+    var q=dbSearchQuery;
+    list=list.filter(function(f){
+      return(f.name||'').toLowerCase().includes(q)||(f.species||'').toLowerCase().includes(q)||(f.markings||'').toLowerCase().includes(q);
+    });
+    if(!list.length){cont.innerHTML='<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">No results</div><div class="empty-sub">Nothing matches "'+dbSearchQuery+'"</div></div>';return;}
+  }
+  // species filter
+  if(dbSpeciesFilter){
+    list=list.filter(function(f){return(f.species||'').toLowerCase().includes(dbSpeciesFilter.toLowerCase());});
+  }
+  // sort
+  if(dbSortMode==='weight_desc')list.sort(function(a,b){return (b.weight||0)-(a.weight||0);});
+  else if(dbSortMode==='weight_asc')list.sort(function(a,b){return (a.weight||0)-(b.weight||0);});
+  else list.sort(function(a,b){return(a.name||'').localeCompare(b.name||'');});
+  var filterNote=dbSpeciesFilter?' · '+dbSpeciesFilter:'';
+  cont.innerHTML='<div class="stats-bar"><div class="stat-pill">🐟 <b>'+list.length+'</b>'+(dbSearchQuery||dbSpeciesFilter?' results':' fish')+' in <b>'+lakeName+'</b>'+filterNote+'</div></div>'+
+    list.map(function(f){
+      var imgHtml=f.photo?'<img class="fish-db-img" src="'+f.photo+'" alt="">':'<div class="fish-db-img-ph">🐟</div>';
+      var w=f.weight?'⚖️ '+f.weight+' kg  ':'',l=f.length?'📏 '+f.length+' cm  ':'',m=f.markings?'📝 '+f.markings.substring(0,70)+(f.markings.length>70?'...':''):'';
+      return'<div class="fish-db-card" onclick="openFishDetail(\''+f.id+'\')">'+imgHtml+'<div class="fish-db-info"><div class="fish-db-name">'+f.name+'</div><div class="fish-db-species">'+(f.species||'Unknown')+'</div><div class="fish-db-meta">'+w+l+(w||l?'<br>':'')+m+'</div></div></div>';
+    }).join('');
+}
+window.openAddFish=function(){
+  if(!currentLakeId){alert('Please select or add a lake first!');return;}
+  fishPhotoData=null;['fish-name','fish-species','fish-weight','fish-length','fish-markings'].forEach(function(id){el(id).value='';});
+  var slot=el('fish-photo-slot');var img=slot.querySelector('img');if(img)img.remove();slot.classList.remove('filled');
+  el('addfish-overlay').classList.add('open');
+};
+window.handleFishPhoto=function(e){
+  var f=e.target.files[0];if(!f)return;var r=new FileReader();
+  var slot=el('fish-photo-slot');slot.classList.add('filled');
+  var ph=document.createElement('div');ph.style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--amber);background:rgba(0,0,0,.3);';ph.textContent='⬆️ Uploading...';slot.appendChild(ph);
+  r.onload=async function(ev){
+    fishPhotoData=await uploadToCloudinary(ev.target.result);
+    if(ph.parentNode)ph.parentNode.removeChild(ph);
+    var img=slot.querySelector('img');if(!img){img=document.createElement('img');img.style='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';slot.appendChild(img);}img.src=fishPhotoData;
+  };r.readAsDataURL(f);
+};
+window.saveFish=async function(){
+  if(!currentLakeId){alert('No lake selected!');return;}
+  var name=el('fish-name').value.trim();if(!name){alert('Please enter the fish name.');return;}
+  var btn=el('save-fish-btn');btn.disabled=true;btn.textContent='Saving...';
+  try{await addDoc(collection(db,'lakes',currentLakeId,'fish'),{name:name,species:el('fish-species').value.trim()||'Unknown',weight:parseFloat(el('fish-weight').value)||0,length:parseFloat(el('fish-length').value)||0,markings:el('fish-markings').value.trim(),photo:fishPhotoData||null,createdAt:Date.now()});closeOverlay('addfish-overlay');}
+  catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent='Add to Database';
+};
+
+// FISH DETAIL
+window.openFishDetail=async function(fishId){
+  currentFishId=fishId;
+  var f=fishDB.find(function(x){return x.id===fishId;});if(!f)return;
+  var lake=lakes.find(function(l){return l.id===currentLakeId;}),lakeName=lake?lake.name:'';
+  var photos=f.photos&&f.photos.length?f.photos:(f.photo?[f.photo]:[]);
+  var photoArea;
+  if(photos.length){
+    var imgs=photos.map(function(p,pi){return'<img src="'+p+'" style="flex-shrink:0;width:100%;height:280px;object-fit:cover;scroll-snap-align:start;cursor:zoom-in;" onclick="openFishPhoto(this.src)" alt="">';}).join('');
+    var dots=photos.length>1?'<div class="detail-dots" id="fish-detail-dots">'+photos.map(function(_,i){return'<div class="dot'+(i===0?' active':'')+'"></div>';}).join('')+'</div>':'';
+    var navs=photos.length>1?'<button class="detail-nav-btn detail-nav-prev" onclick="fishDetailScroll(-1)">‹</button><button class="detail-nav-btn detail-nav-next" onclick="fishDetailScroll(1)">›</button>':'';
+    photoArea='<div style="position:relative;overflow:hidden;"><button class="detail-close" onclick="closeOverlay(\'fishdetail-overlay\')">✕</button><div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;" id="fish-dscroll">'+imgs+'</div>'+navs+dots+'</div>';
+  }else{
+    photoArea='<div style="position:relative;"><button class="detail-close" onclick="closeOverlay(\'fishdetail-overlay\')">✕</button><div class="detail-photo-ph">🐟</div></div>';
+  }
+  var stats='';
+  if(f.weight)stats+='<div class="detail-stat"><div class="detail-stat-label">⚖️ Weight</div><div class="detail-stat-value">'+f.weight+' kg</div></div>';
+  if(f.length)stats+='<div class="detail-stat"><div class="detail-stat-label">📏 Length</div><div class="detail-stat-value">'+f.length+' cm</div></div>';
+  if(lakeName)stats+='<div class="detail-stat"><div class="detail-stat-label">🏞️ Lake</div><div class="detail-stat-value" style="font-size:13px;">'+lakeName+'</div></div>';
+  if(f.species)stats+='<div class="detail-stat"><div class="detail-stat-label">🐟 Species</div><div class="detail-stat-value" style="font-size:13px;">'+f.species+'</div></div>';
+  var markingsHtml=f.markings?'<div class="detail-notes-wrap"><div class="detail-notes-label">📝 Markings / Notes</div><div class="detail-notes">'+f.markings+'</div></div>':'';
+  el('fishdetail-content').innerHTML=
+    photoArea+
+    '<div class="detail-body">'+
+    '<div class="detail-name">'+f.name+'</div>'+
+    '<div class="detail-species">'+(f.species||'Unknown')+'</div>'+
+    '<div class="detail-angler" style="margin-bottom:16px;">🏞️ '+lakeName+'</div>'+
+    (stats?'<div class="detail-stats-grid">'+stats+'</div>':'')+markingsHtml+
+    '<div id="fish-catch-history"><div style="text-align:center;padding:16px 0;font-size:13px;color:var(--parchment);opacity:.5;">Loading history...</div></div>'+
+    '<button class="btn-edit" onclick="openEditFish(\''+fishId+'\')">✏️ Edit Fish</button>'+
+    '<button class="btn-green" onclick="openAddFishCatch(\''+fishId+'\')">🎣 New Catch</button>'+
+    '<button class="btn-danger" onclick="deleteFishFromDb(\''+fishId+'\')">🗑 Remove from Lake DB</button>'+
+    '</div>';
+  el('fishdetail-overlay').classList.add('open');
+  // scroll dots for multi-photo
+  if(photos.length>1){
+    var sc=el('fish-dscroll');
+    if(sc)sc.addEventListener('scroll',function(){
+      var idx=Math.round(sc.scrollLeft/sc.offsetWidth);
+      document.querySelectorAll('#fish-detail-dots .dot').forEach(function(d,i){d.classList.toggle('active',i===idx);});
+    },{passive:true});
+  }
+  // Load catch history
+  try{
+    var cs=await getDocs(query(collection(db,'lakes',currentLakeId,'fish',fishId,'catches'),orderBy('createdAt','desc')));
+    var hist=cs.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    var sec=el('fish-catch-history');if(!sec)return;
+    var histHtml='<div class="detail-notes-label" style="margin:4px 0 10px;">🎣 Catch History'+(hist.length?' ('+hist.length+')':'')+'</div>';
+    if(!hist.length){histHtml+='<div style="font-size:13px;color:var(--parchment);opacity:.5;padding-bottom:10px;">No catches recorded yet — tap "New Catch" to add one.</div>';}
+    else{histHtml+=hist.map(function(c){
+      var thumb=c.photo?'<img src="'+c.photo+'" style="width:100%;height:100%;object-fit:cover;" alt="">':'🎣';
+      return'<div style="display:flex;gap:11px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,248,235,.06);">'+
+        '<div style="width:52px;height:52px;border-radius:11px;overflow:hidden;flex-shrink:0;background:linear-gradient(135deg,#1e1a13,#141008);display:flex;align-items:center;justify-content:center;font-size:20px;">'+thumb+'</div>'+
+        '<div style="flex:1;min-width:0;">'+
+        '<div style="font-size:14px;font-weight:600;color:var(--cream);">'+(c.date?fmtDate(c.date):'—')+(c.time?' · '+c.time:'')+'</div>'+
+        '<div style="font-size:12px;color:var(--parchment);opacity:.6;margin-top:2px;">'+(c.weight?'⚖️ '+c.weight+' kg  ':'')+( c.notes?'📝 '+c.notes.substring(0,50):'')+'</div>'+
+        '</div>'+
+        '<button onclick="deleteFishCatch(\''+c.id+'\')" style="background:none;border:none;color:var(--rust);font-size:18px;cursor:pointer;padding:4px;opacity:.6;flex-shrink:0;">🗑</button>'+
+        '</div>';
+    }).join('');}
+    sec.innerHTML=histHtml;
+  }catch(e){var sec=el('fish-catch-history');if(sec)sec.innerHTML='';}
+};
+window.fishDetailScroll=function(dir){
+  var sc=el('fish-dscroll');if(!sc)return;
+  var idx=Math.round(sc.scrollLeft/sc.offsetWidth);
+  sc.scrollTo({left:(idx+dir)*sc.offsetWidth,behavior:'smooth'});
+};
+
+// EDIT FISH
+window.openEditFish=async function(fishId){
+  currentFishId=fishId;
+  var f=fishDB.find(function(x){return x.id===fishId;});if(!f)return;
+  fishEditPhotos=f.photos&&f.photos.length?f.photos.slice():(f.photo?[f.photo]:[]);
+  fishEditCoverIdx=0;
+  el('fe-name').value=f.name||'';
+  el('fe-species').value=f.species||'';
+  el('fe-weight').value=f.weight||'';
+  el('fe-length').value=f.length||'';
+  el('fe-markings').value=f.markings||'';
+  renderFishEditPhotos();
+  el('editfish-overlay').classList.add('open');
+};
+function renderFishEditPhotos(){
+  el('fe-photos-grid').innerHTML=fishEditPhotos.map(function(p,i){
+    var isCover=i===fishEditCoverIdx;
+    var badge=isCover?'<div class="photo-cover-badge">★ Cover</div>':'<button class="photo-set-cover" onclick="setFishEditCover('+i+')">★ Cover</button>';
+    return'<div class="photo-slot filled'+(isCover?' cover-photo':'')+'"><img src="'+p+'" alt=""><button class="photo-remove" onclick="removeFishEditPhoto('+i+')">✕</button>'+badge+'</div>';
+  }).join('');
+}
+window.setFishEditCover=function(i){fishEditCoverIdx=i;renderFishEditPhotos();};
+window.removeFishEditPhoto=function(i){
+  fishEditPhotos.splice(i,1);
+  if(fishEditCoverIdx>=fishEditPhotos.length)fishEditCoverIdx=Math.max(0,fishEditPhotos.length-1);
+  renderFishEditPhotos();
+};
+window.handleFishEditPhoto=async function(e){
+  var files=Array.from(e.target.files);if(!files.length)return;
+  e.target.value='';
+  var btn=e.target.closest('button')||e.target.closest('.photos-add-btn');
+  var origText=btn?btn.childNodes[0].textContent:'';
+  for(var i=0;i<files.length;i++){
+    if(btn)btn.childNodes[0].textContent='⬆️ Uploading '+(i+1)+'/'+files.length+'...';
+    var url=await uploadToCloudinary(await readFileAsDataUrl(files[i]));
+    fishEditPhotos.push(url);
+    renderFishEditPhotos();
+  }
+  if(btn)btn.childNodes[0].textContent=origText;
+};
+window.saveEditFish=async function(){
+  if(!currentFishId||!currentLakeId)return;
+  var name=el('fe-name').value.trim();if(!name){alert('Please enter a name.');return;}
+  var btn=el('save-editfish-btn');btn.disabled=true;btn.textContent='Saving...';
+  var photos=fishEditPhotos.slice();
+  if(fishEditCoverIdx>0&&fishEditCoverIdx<photos.length){photos.unshift(photos.splice(fishEditCoverIdx,1)[0]);}
+  try{
+    await updateDoc(doc(db,'lakes',currentLakeId,'fish',currentFishId),{
+      name:name,species:el('fe-species').value.trim()||'Unknown',
+      weight:parseFloat(el('fe-weight').value)||0,
+      length:parseFloat(el('fe-length').value)||0,
+      markings:el('fe-markings').value.trim(),
+      photos:photos,photo:photos[0]||null
+    });
+    closeOverlay('editfish-overlay');
+    openFishDetail(currentFishId);
+  }catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent='Save Changes';
+};
+
+// NEW FISH CATCH
+window.openAddFishCatch=function(fishId){
+  currentFishId=fishId;
+  el('fc-date').valueAsDate=new Date();
+  el('fc-time').value=new Date().toTimeString().substring(0,5);
+  el('fc-weight').value='';el('fc-notes').value='';
+  fishCatchPhoto=null;
+  var slot=el('fc-photo-slot');slot.classList.remove('filled');
+  var img=slot.querySelector('img');if(img)img.remove();
+  el('addfish-catch-overlay').classList.add('open');
+};
+window.handleFishCatchPhoto=async function(e){
+  var f=e.target.files[0];if(!f)return;
+  var slot=el('fc-photo-slot');slot.classList.add('filled');
+  var ph=document.createElement('div');ph.style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--amber);background:rgba(0,0,0,.3);';ph.textContent='⬆️ Uploading...';slot.appendChild(ph);
+  var data=await readFileAsDataUrl(f);
+  fishCatchPhoto=await uploadToCloudinary(data);
+  if(ph.parentNode)ph.parentNode.removeChild(ph);
+  var img=slot.querySelector('img');
+  if(!img){img=document.createElement('img');img.style='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';slot.appendChild(img);}
+  img.src=fishCatchPhoto;
+};
+window.saveNewFishCatch=async function(){
+  if(!currentFishId||!currentLakeId)return;
+  var btn=el('save-fish-catch-btn');btn.disabled=true;btn.textContent='Saving...';
+  try{
+    await addDoc(collection(db,'lakes',currentLakeId,'fish',currentFishId,'catches'),{
+      date:el('fc-date').value,time:el('fc-time').value,
+      weight:parseFloat(el('fc-weight').value)||0,
+      notes:el('fc-notes').value.trim(),
+      photo:fishCatchPhoto||null,createdAt:Date.now()
+    });
+    closeOverlay('addfish-catch-overlay');
+    openFishDetail(currentFishId);
+  }catch(e){alert('Error: '+e.message);}
+  btn.disabled=false;btn.textContent='Save Catch';
+};
+window.deleteFishCatch=async function(catchId){
+  if(!currentFishId||!currentLakeId||!confirm('Remove this catch record?'))return;
+  try{
+    await deleteDoc(doc(db,'lakes',currentLakeId,'fish',currentFishId,'catches',catchId));
+    openFishDetail(currentFishId);
+  }catch(e){alert('Error: '+e.message);}
+};
+
+window.deleteFishFromDb=async function(fishId){
+  if(!currentLakeId||!confirm('Remove this fish from the database?'))return;
+  try{await deleteDoc(doc(db,'lakes',currentLakeId,'fish',fishId));closeOverlay('fishdetail-overlay');}
+  catch(e){alert('Error: '+e.message);}
+};
+
+// AI IDENTIFY
+window.openIdentify=function(){
+  if(!currentLakeId||!fishDB.length){alert('Please add fish to this lake first!');return;}
+  identifyPhotoData=null;el('identify-result').innerHTML='';el('identify-run-btn').style.display='none';
+  var slot=el('identify-slot');var img=slot.querySelector('img');if(img)img.remove();slot.classList.remove('filled');
+  var species=[];fishDB.forEach(function(f){if(f.species&&species.indexOf(f.species)===-1)species.push(f.species);});species.sort();
+  el('id-species').innerHTML='<option value="">All species</option>'+species.map(function(s){return'<option value="'+s+'">'+s+'</option>';}).join('');
+  el('id-weight').value='';el('filter-badge').classList.remove('show');el('identify-overlay').classList.add('open');
+};
+window.updateFilterBadge=function(){
+  var f=getFilteredFish(),sp=el('id-species').value,wt=el('id-weight').value,b=el('filter-badge');
+  if(sp||wt){b.textContent='✓ Searching through '+f.length+' fish';b.classList.add('show');}else b.classList.remove('show');
+};
+function getFilteredFish(){
+  var sp=el('id-species').value,wt=el('id-weight').value;
+  return fishDB.filter(function(f){
+    if(sp&&f.species!==sp)return false;
+    if(wt){var pts=wt.split('-');if(f.weight<parseFloat(pts[0])||f.weight>parseFloat(pts[1]))return false;}
+    return true;
+  });
+}
+window.handleIdentifyPhoto=function(e){
+  var f=e.target.files[0];if(!f)return;var r=new FileReader();
+  r.onload=async function(ev){identifyPhotoData=await compress(ev.target.result,800);var slot=el('identify-slot');slot.classList.add('filled');var img=slot.querySelector('img');if(!img){img=document.createElement('img');img.style='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';slot.appendChild(img);}img.src=identifyPhotoData;el('identify-run-btn').style.display='block';el('identify-result').innerHTML='';};r.readAsDataURL(f);
+};
+window.runIdentify=async function(){
+  if(!identifyPhotoData){alert('Please upload a photo first.');return;}
+  var pool=getFilteredFish();if(!pool.length){alert('No fish match your filters!');return;}
+  var lake=lakes.find(function(l){return l.id===currentLakeId;}),lakeName=lake?lake.name:'this lake';
+  var btn=el('identify-run-btn');btn.disabled=true;btn.textContent='Analyzing...';
+  el('identify-result').innerHTML='<div style="text-align:center;padding:20px;color:var(--parchment);font-size:13px;opacity:.6">🔍 Analyzing '+pool.length+' fish from '+lakeName+'...</div>';
+  try{
+    var dbDesc=pool.map(function(f,i){return'Fish '+(i+1)+': Name="'+f.name+'", Species="'+f.species+'", Weight='+f.weight+'kg'+(f.markings?', Markings="'+f.markings+'"':'');}).join('\n');
+    var parts=[{text:'MYSTERY FISH from lake '+lakeName+':'},{inline_data:{mime_type:identifyPhotoData.split(';')[0].split(':')[1],data:identifyPhotoData.split(',')[1]}}];
+    var wp=pool.filter(function(f){return f.photo;});
+    parts.push({text:'Known fish ('+wp.length+' with photos):'});
+    wp.slice(0,6).forEach(function(f){parts.push({text:'"'+f.name+'" ('+f.species+', '+f.weight+'kg):'});parts.push({inline_data:{mime_type:f.photo.split(';')[0].split(':')[1],data:f.photo.split(',')[1]}});});
+    parts.push({text:'DB:\n'+dbDesc+'\n\nRespond ONLY in JSON:\n{"match":"fish name","confidence":"high/medium/low","reason":"why","second_best":"name or none"}'});
+    var resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+GEMINI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});
+    var data=await resp.json();
+    if(data.error){el('identify-result').innerHTML='<div style="color:#e07070;padding:14px;font-size:13px">⚠️ '+data.error.message+'</div>';btn.disabled=false;btn.textContent='Try Again 🔍';return;}
+    var text=data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts[0]?data.candidates[0].content.parts[0].text:'{}';
+    var result;try{result=JSON.parse(text.replace(/```json|```/g,'').trim());}catch(e){result={match:'Unknown',confidence:'low',reason:text,second_best:'none'};}
+    var matched=pool.find(function(f){return f.name.toLowerCase()===(result.match||'').toLowerCase();});
+    var cc=result.confidence==='high'?'#5cb85c':result.confidence==='medium'?'#d4944a':'#e07070';
+    var mi=matched&&matched.photo?'<img class="identify-match-img" src="'+matched.photo+'" alt="">':'';
+    var sb=result.second_best&&result.second_best!=='none'?'<div style="margin-top:9px;font-size:12px;color:var(--parchment);opacity:.7">Second: <b style="color:var(--cream)">'+result.second_best+'</b></div>':'';
+    el('identify-result').innerHTML='<div class="identify-result-card"><div class="identify-match-label">Best Match</div><div class="identify-match-name">'+(result.match||'Unknown')+'</div><div class="identify-match-conf" style="color:'+cc+'">● '+(result.confidence||'low').toUpperCase()+' confidence</div>'+mi+'<div class="identify-match-desc">'+(result.reason||'')+'</div>'+sb+'</div>';
+  }catch(e){el('identify-result').innerHTML='<div style="color:#e07070;padding:14px;font-size:13px">⚠️ Error: '+e.message+'</div>';}
+  btn.disabled=false;btn.textContent='Try Again 🔍';
+};
+
+// STATS
+function renderStats(){
+  var my=catches.filter(function(c){return c.caughtById===me.uid;}),cont=el('stats-content');
+  if(!my.length){cont.innerHTML='<div class="empty-state"><div class="empty-icon">📊</div><div class="empty-title">No catches yet</div><div class="empty-sub">Start logging!</div></div>';return;}
+  var tw=my.reduce(function(s,c){return s+(c.weight||0);},0).toFixed(1);
+  var best=my.slice().sort(function(a,b){return b.weight-a.weight;});
+  var specSet=[],locSet=[];my.forEach(function(c){if(specSet.indexOf(c.species)===-1)specSet.push(c.species);if(locSet.indexOf(c.location)===-1)locSet.push(c.location);});
+  var avg=(my.reduce(function(s,c){return s+(c.weight||0);},0)/my.length).toFixed(1);
+  var medals=['🥇','🥈','🥉','4️⃣','5️⃣'];
+  var top=best.slice(0,5).map(function(c,i){var p=mp(c);return'<div class="record-item" onclick="openDetail(\''+c.id+'\')"><div class="record-rank">'+medals[i]+'</div><div class="record-thumb">'+(p?'<img src="'+p+'" alt="">':'🐟')+'</div><div class="record-info"><div class="record-name">'+c.name+'</div><div class="record-sub">'+c.species+' · '+c.location+'</div></div><div class="record-weight">'+(c.weight?c.weight+'kg':'—')+'</div></div>';}).join('');
+  cont.innerHTML='<div class="stats-hero"><div class="stats-hero-number">'+my.length+'</div><div class="stats-hero-label">Total Catches</div></div>'+
+    '<div class="stats-grid-2">'+
+    '<div class="stats-card"><div class="stats-card-icon">⚖️</div><div class="stats-card-value">'+tw+' kg</div><div class="stats-card-label">Total Weight</div></div>'+
+    '<div class="stats-card"><div class="stats-card-icon">🏆</div><div class="stats-card-value">'+(best[0]?best[0].weight:0)+' kg</div><div class="stats-card-label">Personal Best</div></div>'+
+    '<div class="stats-card"><div class="stats-card-icon">🐟</div><div class="stats-card-value">'+specSet.length+'</div><div class="stats-card-label">Species</div></div>'+
+    '<div class="stats-card"><div class="stats-card-icon">📍</div><div class="stats-card-value">'+locSet.length+'</div><div class="stats-card-label">Locations</div></div>'+
+    '</div>'+
+    '<div style="margin-bottom:18px;"><div class="stats-section-title">🏆 Your Top Catches</div>'+top+'</div>'+
+    '<div><div class="stats-section-title">📊 Average</div><div class="stats-card"><div class="stats-card-icon">📏</div><div class="stats-card-value">'+avg+' kg</div><div class="stats-card-label">Average Catch Weight</div></div></div>';
+}
+
+// PROFILE
+function renderProfile(){
+  var my=catches.filter(function(c){return c.caughtById===me.uid;});
+  var tw=my.reduce(function(s,c){return s+(c.weight||0);},0).toFixed(1);
+  var pb=my.length?Math.max.apply(null,my.map(function(c){return c.weight||0;})):0;
+  var ini=(myProfile?myProfile.name:'A').charAt(0).toUpperCase();
+  var av=myProfile&&myProfile.avatar?'<img src="'+myProfile.avatar+'" alt="">':ini;
+  el('profile-content').innerHTML=
+    '<div class="profile-header">'+
+    '<div class="profile-avatar-wrap" onclick="openEditProfile()"><div class="profile-avatar">'+av+'</div><div class="profile-avatar-edit">✏️</div></div>'+
+    '<div class="profile-info"><div class="profile-name">'+(myProfile?myProfile.name:'Angler')+'</div><div class="profile-email">'+(me.email||'')+'</div>'+(myProfile&&myProfile.bio?'<div style="font-size:12px;color:var(--parchment);margin-top:4px;opacity:.6;">'+myProfile.bio+'</div>':'')+'</div></div>'+
+    '<div class="profile-stats-row">'+
+    '<div class="profile-stat"><div class="profile-stat-val">'+my.length+'</div><div class="profile-stat-label">Catches</div></div>'+
+    '<div class="profile-stat"><div class="profile-stat-val">'+tw+'</div><div class="profile-stat-label">kg Total</div></div>'+
+    '<div class="profile-stat"><div class="profile-stat-val">'+pb+'</div><div class="profile-stat-label">PB (kg)</div></div>'+
+    '</div>'+
+    '<div class="profile-section-title">Settings</div>'+
+    '<button class="profile-btn" onclick="openEditProfile()"><span class="profile-btn-icon">✏️</span><span class="profile-btn-label">Edit Profile</span><span class="profile-btn-arrow">›</span></button>'+
+    '<button class="profile-btn" onclick="doSignOut()" style="color:var(--rust)"><span class="profile-btn-icon">🚪</span><span class="profile-btn-label">Sign Out</span><span class="profile-btn-arrow">›</span></button>';
+}
+window.openEditProfile=function(){
+  el('edit-name').value=myProfile?myProfile.name:'';
+  el('edit-bio').value=myProfile?(myProfile.bio||''):'';
+  newAvatarData=null;
+  var wrap=el('edit-avatar-wrap'),ini=(myProfile?myProfile.name:'A').charAt(0).toUpperCase();
+  wrap.innerHTML=(myProfile&&myProfile.avatar?'<img src="'+myProfile.avatar+'" alt="">':'<span>'+ini+'</span>')+'<div class="avatar-upload-overlay">✏️</div><input type="file" accept="image/*" onchange="handleAvatarUpload(event)">';
+  el('profile-overlay').classList.add('open');
+};
+window.handleAvatarUpload=function(e){
+  var f=e.target.files[0];if(!f)return;var r=new FileReader();
+  r.onload=async function(ev){newAvatarData=await compress(ev.target.result,200);var wrap=el('edit-avatar-wrap'),img=wrap.querySelector('img');if(!img){img=document.createElement('img');wrap.insertBefore(img,wrap.firstChild);var sp=wrap.querySelector('span');if(sp)sp.remove();}img.src=newAvatarData;};r.readAsDataURL(f);
+};
+window.saveProfile=async function(){
+  var name=el('edit-name').value.trim(),bio=el('edit-bio').value.trim();if(!name){alert('Name is required.');return;}
+  var upd={name:name,bio:bio};if(newAvatarData)upd.avatar=newAvatarData;
+  await updateDoc(doc(db,'users',me.uid),upd);myProfile=Object.assign({},myProfile,upd);
+  closeOverlay('profile-overlay');renderProfile();
+};
+window.doSignOut=async function(){
+  if(!confirm('Sign out?'))return;
+  [unsubCatches,unsubNotifs,unsubDB,unsubLakes,unsubPins].forEach(function(u){if(u)u();});
+  unsubCatches=unsubNotifs=unsubDB=unsubLakes=unsubPins=null;
+  await signOut(auth);
+};
+
+// ADMIN
+window.adminSwitchTab=function(tab,elem){
+  adminCurrentTab=tab;
+  document.querySelectorAll('#screen-admin .sort-tab').forEach(function(t){t.classList.remove('active');});
+  if(elem)elem.classList.add('active');
+  renderAdmin();
+};
+async function renderAdmin(){
+  if(!isAdmin())return;
+  var cont=el('admin-content');
+  cont.innerHTML='<div style="text-align:center;padding:40px;color:var(--parchment);opacity:.5">Loading...</div>';
+  if(adminCurrentTab==='catches'){
+    if(!catches.length){cont.innerHTML='<div class="empty-state"><div class="empty-icon">🎣</div><div class="empty-title">No catches</div></div>';return;}
+    var sorted=catches.slice().sort(function(a,b){return b.createdAt-a.createdAt;});
+    cont.innerHTML='<div class="stats-bar"><div class="stat-pill">🎣 <b>'+sorted.length+'</b> catches</div><div class="stat-pill">👤 <b>'+new Set(sorted.map(function(c){return c.caughtById;})).size+'</b> anglers</div></div>'+
+      sorted.map(function(c){
+        var p=mp(c);
+        return'<div class="admin-catch-row">'+
+          '<div class="admin-catch-thumb">'+(p?'<img src="'+p+'" alt="">':'🐟')+'</div>'+
+          '<div style="flex:1;min-width:0;">'+
+          '<div style="font-size:14px;font-weight:600;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+c.name+'</div>'+
+          '<div style="font-size:11px;color:var(--parchment);opacity:.6;margin-top:1px;">'+c.species+(c.weight?' · '+c.weight+'kg':'')+'</div>'+
+          '<div style="font-size:10px;color:var(--parchment);opacity:.4;margin-top:1px;">'+c.caughtBy+' · '+ago(c.createdAt)+'</div>'+
+          '</div>'+
+          '<div class="admin-actions">'+
+          '<button class="admin-btn admin-btn-edit" onclick="openEditCatch(\''+c.id+'\')">✏️ Edit</button>'+
+          '<button class="admin-btn admin-btn-del" onclick="adminDel(\''+c.id+'\')">🗑 Del</button>'+
+          '</div></div>';
+      }).join('');
+  }else{
+    var snap;try{snap=await getDocs(query(collection(db,'users'),orderBy('createdAt','asc')));}catch(e){cont.innerHTML='<div style="color:#e07070;padding:20px">Error loading users.</div>';return;}
+    var users=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    if(!users.length){cont.innerHTML='<div class="empty-state"><div class="empty-icon">👤</div><div class="empty-title">No users</div></div>';return;}
+    cont.innerHTML='<div class="stats-bar"><div class="stat-pill">👤 <b>'+users.length+'</b> registered users</div></div>'+
+      users.map(function(u){
+        var uc=catches.filter(function(c){return c.caughtById===u.id;});
+        var utw=uc.reduce(function(s,c){return s+(c.weight||0);},0).toFixed(1);
+        var upb=uc.length?Math.max.apply(null,uc.map(function(c){return c.weight||0;})):0;
+        var ini=(u.name||'?').charAt(0).toUpperCase();
+        var av=u.avatar?'<img src="'+u.avatar+'" style="width:100%;height:100%;object-fit:cover;" alt="">':ini;
+        return'<div class="admin-user-card">'+
+          '<div style="display:flex;align-items:center;gap:11px;margin-bottom:10px;">'+
+          '<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--moss),#1e2a1c);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;overflow:hidden;border:1px solid rgba(212,148,74,.3);flex-shrink:0;">'+av+'</div>'+
+          '<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;color:var(--cream);">'+u.name+(u.id===me.uid?' <span style="font-size:10px;color:var(--amber);background:rgba(212,148,74,.15);padding:2px 7px;border-radius:10px;">YOU</span>':'')+'</div>'+
+          '<div style="font-size:11px;color:var(--parchment);opacity:.5;">'+u.email+'</div>'+
+          (u.bio?'<div style="font-size:11px;color:var(--parchment);opacity:.4;">'+u.bio+'</div>':'')+
+          '</div></div>'+
+          '<div class="admin-stat-grid">'+
+          '<div class="admin-stat-box"><div class="admin-stat-val">'+uc.length+'</div><div class="admin-stat-lbl">Catches</div></div>'+
+          '<div class="admin-stat-box"><div class="admin-stat-val">'+utw+'</div><div class="admin-stat-lbl">kg</div></div>'+
+          '<div class="admin-stat-box"><div class="admin-stat-val">'+upb+'</div><div class="admin-stat-lbl">PB</div></div>'+
+          '</div>'+
+          '<div style="margin-top:8px;font-size:10px;color:var(--parchment);opacity:.35;">Joined '+ago(u.createdAt)+'</div>'+
+          '</div>';
+      }).join('');
+  }
+}
+window.adminDel=async function(id){
+  var c=catches.find(function(x){return x.id===id;});
+  if(!confirm('Delete "'+( c?c.name:'this catch')+'"?'))return;
+  try{await deleteDoc(doc(db,'catches',id));renderAdmin();}catch(e){alert('Error: '+e.message);}
+};
+
+// NOTIFICATIONS
+function subscribeNotifs(){
+  unsubNotifs=onSnapshot(query(collection(db,'notifications'),orderBy('createdAt','desc')),function(snap){
+    var notifs=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    var lastRead=parseInt(localStorage.getItem('lastRead')||'0');
+    var unread=notifs.filter(function(n){return n.createdAt>lastRead&&n.fromUid!==me.uid;});
+    el('notif-badge').classList.toggle('show',unread.length>0);
+    var list=el('notif-list');
+    if(!notifs.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-title">No notifications</div></div>';return;}
+    list.innerHTML=notifs.slice(0,40).map(function(n){return'<div class="notif-item'+(n.createdAt>lastRead&&n.fromUid!==me.uid?' unread':'')+'"><div class="notif-icon">'+(n.emoji||'🎣')+'</div><div><div class="notif-text">'+n.message+'</div><div class="notif-time">'+ago(n.createdAt)+'</div></div></div>';}).join('');
+  });
+}
+window.openNotifications=function(){el('notif-panel').classList.add('open');el('notif-badge').classList.remove('show');localStorage.setItem('lastRead',Date.now().toString());};
+window.closeNotifications=function(){el('notif-panel').classList.remove('open');};
+
+window.detailScrollPrev=function(){
+  var sc=el('dscroll');if(!sc)return;
+  var idx=Math.round(sc.scrollLeft/sc.offsetWidth);
+  sc.scrollTo({left:(idx-1)*sc.offsetWidth,behavior:'smooth'});
+};
+window.detailScrollNext=function(){
+  var sc=el('dscroll');if(!sc)return;
+  var idx=Math.round(sc.scrollLeft/sc.offsetWidth);
+  sc.scrollTo({left:(idx+1)*sc.offsetWidth,behavior:'smooth'});
+};
+window.openDetailPhoto=function(idx){lbOpen(detailPhotos,idx);};
+window.openFishPhoto=function(src){detailPhotos=[src];lbOpen(detailPhotos,0);};
+
+// LIGHTBOX
+window.lbOpen=function(photos,idx){lbPhotos=photos;lbIndex=idx||0;lbShow();el('lightbox').classList.add('open');document.addEventListener('keydown',lbKey);};
+window.lbClose=function(){el('lightbox').classList.remove('open');document.removeEventListener('keydown',lbKey);};
+function lbShow(){
+  el('lightbox-img').src=lbPhotos[lbIndex];
+  var cnt=el('lightbox-counter');
+  cnt.textContent=lbPhotos.length>1?(lbIndex+1)+' / '+lbPhotos.length:'';
+  el('lightbox-prev').style.display=lbPhotos.length>1?'flex':'none';
+  el('lightbox-next').style.display=lbPhotos.length>1?'flex':'none';
+}
+window.lbPrev=function(){lbIndex=(lbIndex-1+lbPhotos.length)%lbPhotos.length;lbShow();};
+window.lbNext=function(){lbIndex=(lbIndex+1)%lbPhotos.length;lbShow();};
+function lbKey(e){if(e.key==='Escape')lbClose();if(e.key==='ArrowLeft')lbPrev();if(e.key==='ArrowRight')lbNext();}
+
+// ── SPOT DROPDOWNS ──
+function buildSpotDropdown(selId,type,selectedName){
+  var sel=el(selId);if(!sel)return;
+  var pins=allPins.filter(function(p){return type==='bank'?p.pinType!=='gold':p.pinType==='gold';});
+  sel.innerHTML='<option value="">— Select saved spot —</option>'+
+    pins.map(function(p){return'<option value="'+p.id+'"'+(p.name===selectedName?' selected':'')+'>'+p.name+(p.notes?' ('+p.notes+')':'')+'</option>';}).join('');
+}
+function applySpotFromSel(selId,type,mode){
+  var sel=el(selId);if(!sel||!sel.value)return;
+  var pin=allPins.find(function(p){return p.id===sel.value;});if(!pin)return;
+  if(mode==='edit'){
+    if(type==='bank'){editBankLat=pin.lat;editBankLng=pin.lng;editBankName=pin.name;showBadge('ef-bank-badge','🎣 '+pin.name);}
+    else{editSpotLat=pin.lat;editSpotLng=pin.lng;editSpotName=pin.name;showBadge('ef-catch-badge','🐟 '+pin.name);}
+  }else{
+    if(type==='bank'){catchBankLat=pin.lat;catchBankLng=pin.lng;catchBankName=pin.name;showBadge('bank-badge','🎣 '+pin.name);}
+    else{catchSpotLat=pin.lat;catchSpotLng=pin.lng;catchSpotName=pin.name;showBadge('catch-badge','🐟 '+pin.name);}
+  }
+}
+function showBadge(id,text){var b=el(id);if(b){b.textContent=text;b.style.display='block';}}
+function hideBadge(id){var b=el(id);if(b){b.textContent='';b.style.display='none';}}
+window.onAddBankSpotSelect=function(){
+  if(!el('f-bankspot-sel').value){catchBankLat=catchBankLng=null;catchBankName='';hideBadge('bank-badge');return;}
+  applySpotFromSel('f-bankspot-sel','bank','add');
+};
+window.onAddCatchSpotSelect=function(){
+  if(!el('f-catchspot-sel').value){catchSpotLat=catchSpotLng=null;catchSpotName='';hideBadge('catch-badge');return;}
+  applySpotFromSel('f-catchspot-sel','catch','add');
+};
+window.onEditBankSpotSelect=function(){
+  if(!el('ef-bankspot-sel').value){editBankLat=editBankLng=null;editBankName='';hideBadge('ef-bank-badge');return;}
+  applySpotFromSel('ef-bankspot-sel','bank','edit');
+};
+window.onEditCatchSpotSelect=function(){
+  if(!el('ef-catchspot-sel').value){editSpotLat=editSpotLng=null;editSpotName='';hideBadge('ef-catch-badge');return;}
+  applySpotFromSel('ef-catchspot-sel','catch','edit');
+};
+function refreshSpotDropdowns(){
+  buildSpotDropdown('f-bankspot-sel','bank',catchBankName);
+  buildSpotDropdown('f-catchspot-sel','catch',catchSpotName);
+}
+function refreshEditSpotDropdowns(){
+  buildSpotDropdown('ef-bankspot-sel','bank',editBankName);
+  buildSpotDropdown('ef-catchspot-sel','catch',editSpotName);
+}
+
+// ── DB VIEW TABS ──
+window.switchDbView = function(view, elem) {
+  ['fish','tools','organize'].forEach(function(v) {
+    var d = el('dbview-'+v); if (d) d.style.display = v === view ? 'block' : 'none';
+    var t = el('dbtab-'+v); if (t) t.classList.toggle('active', v === view);
+  });
+  var sw = el('db-search-wrap');
+  if (sw) sw.style.display = view === 'fish' && fishDB.length ? 'block' : 'none';
+  var fab = document.querySelector('#screen-db .fab');
+  if (fab) fab.style.display = view === 'fish' ? 'flex' : 'none';
+  if (view === 'organize') orgRefreshLakeDropdown();
+};
+
+// ── PHOTO ORGANIZER ──
+var orgPhotos = [];   // [{file, dataUrl, selected}]
+
+window.orgLoadPhotos = async function(e) {
+  var files = Array.from(e.target.files);
+  if (!files.length) return;
+  orgPhotos = files.map(function(f) { return {file: f, dataUrl: null, selected: false}; });
+  el('org-upload-zone').style.display = 'none';
+  el('org-main').style.display = 'block';
+  orgRefreshStatus();
+  orgRenderQueue();
+  // lazy-load previews in background
+  orgPreloadAll();
+};
+
+window.orgAddMore = async function(e) {
+  var files = Array.from(e.target.files);
+  if (!files.length) return;
+  var newItems = files.map(function(f) { return {file: f, dataUrl: null, selected: false}; });
+  orgPhotos = orgPhotos.concat(newItems);
+  orgRefreshStatus();
+  orgRenderQueue();
+  orgPreloadAll();
+};
+
+function orgPreloadAll() {
+  orgPhotos.forEach(function(item, i) {
+    if (!item.dataUrl) {
+      readFileAsDataUrl(item.file).then(function(url) {
+        item.dataUrl = url;
+        // update just this thumb without full re-render
+        var thumb = document.querySelector('#org-queue-grid [data-idx="'+i+'"] img');
+        if (thumb) thumb.src = url;
+      });
+    }
+  });
+}
+
+function orgRefreshStatus() {
+  var sel = orgPhotos.filter(function(p){return p.selected;}).length;
+  var total = orgPhotos.length;
+  var status = el('org-status');
+  if (status) status.textContent = total + ' photo' + (total===1?'':'s') + (sel ? ' · ' + sel + ' selected' : '');
+  var bar = el('org-action-bar');
+  if (bar) bar.style.display = sel > 0 ? 'flex' : 'none';
+  var cnt = el('org-sel-count');
+  if (cnt) cnt.textContent = sel + ' photo' + (sel===1?'':'s') + ' selected';
+  // update select-all button label
+  var saBtn = el('org-select-all-btn');
+  if (saBtn) {
+    var allSel = total > 0 && orgPhotos.every(function(p){return p.selected;});
+    saBtn.textContent = allSel ? 'Deselect All' : 'Select All';
+  }
+}
+
+function orgRenderQueue() {
+  var grid = el('org-queue-grid'); if (!grid) return;
+  grid.innerHTML = orgPhotos.map(function(p, i) {
+    var sel = p.selected ? ' org-thumb-sel' : '';
+    var img = p.dataUrl
+      ? '<img src="'+p.dataUrl+'" alt="">'
+      : '<img data-pending="1" alt="" style="display:none"><div class="org-thumb-loading">📷</div>';
+    var check = p.selected ? '<div class="org-thumb-check">✓</div>' : '';
+    return '<div class="org-thumb'+sel+'" data-idx="'+i+'" onclick="orgToggleSelect('+i+')">' + img + check + '</div>';
+  }).join('');
+}
+
+window.orgToggleSelect = function(idx) {
+  orgPhotos[idx].selected = !orgPhotos[idx].selected;
+  orgRefreshStatus();
+  orgRenderQueue();
+};
+
+window.orgToggleSelectAll = function() {
+  var allSel = orgPhotos.every(function(p){return p.selected;});
+  orgPhotos.forEach(function(p){ p.selected = !allSel; });
+  orgRefreshStatus();
+  orgRenderQueue();
+};
+
+window.orgDeleteSelected = function() {
+  var cnt = orgPhotos.filter(function(p){return p.selected;}).length;
+  if (!confirm('Remove ' + cnt + ' photo' + (cnt===1?'':'s') + '?')) return;
+  orgPhotos = orgPhotos.filter(function(p){return !p.selected;});
+  if (!orgPhotos.length) {
+    el('org-upload-zone').style.display = '';
+    el('org-main').style.display = 'none';
+    return;
+  }
+  orgRefreshStatus();
+  orgRenderQueue();
+};
+
+// Opens the existing add-fish sheet pre-loaded with selected photos
+window.orgEditSelected = function() {
+  var selected = orgPhotos.filter(function(p){return p.selected;});
+  if (!selected.length) return;
+  // pass the selected files into the add-fish photo flow
+  orgOpenFishEditor(selected);
+};
+
+window.orgOpenFishEditor = async function(items) {
+  // Load all data URLs first
+  for (var i = 0; i < items.length; i++) {
+    if (!items[i].dataUrl) {
+      items[i].dataUrl = await readFileAsDataUrl(items[i].file);
+    }
+  }
+  // Open the add-catch overlay (resets form + uploadedPhotos)
+  openAddCatch();
+  // After the overlay renders, compress and inject the selected photos
+  setTimeout(async function() {
+    uploadedPhotos = [];
+    coverPhotoIndex = 0;
+    for(var i=0;i<items.length;i++){
+      if(items[i].dataUrl){
+        var url=await uploadToCloudinary(items[i].dataUrl);
+        uploadedPhotos.push(url);
+        renderPhotoSlots();
+      }
+    }
+    renderPhotoSlots();
+  }, 180);
+};
+
+// UTILS
+window.closeOverlay=function(id){var e=document.getElementById(id);if(e)e.classList.remove('open');};
+window.bgClick=function(e,id){if(e.target===document.getElementById(id))closeOverlay(id);};
+function fmtDate(s){if(!s)return'—';return new Date(s+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
+function ago(ts){if(!ts)return'';var s=(Date.now()-ts)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago';}
+</script>
+</body>
+</html>
